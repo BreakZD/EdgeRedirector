@@ -58,6 +58,7 @@ namespace EdgeRedirectorSetup
         private Label _lblSidebarNote;
         private Panel _contentHost;
         private Panel _footer;
+        private FlowLayoutPanel _footerButtons;
         private Button _btnBack;
         private Button _btnNext;
         private Button _btnCancel;
@@ -162,16 +163,33 @@ namespace EdgeRedirectorSetup
             _config.Language = Strings.CurrentLanguage;
             _browsers = BrowserResolver.EnumerateInstalledBrowsers();
 
-            InitializeChrome();
-            BuildAllPages();
+            SuspendLayout();
 
-            _pollTimer = new Timer();
-            _pollTimer.Interval = 1500;
-            _pollTimer.Tick += OnPollAssociation;
+            Font = new Font("Malgun Gothic", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
+            BackColor = Color.White;
+            ForeColor = TextPrimary;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
 
             _stepFontActive = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
             _stepFontDone = new Font("Malgun Gothic", 9.1f, FontStyle.Regular, GraphicsUnit.Point);
             _stepFontPending = new Font("Malgun Gothic", 9.1f, FontStyle.Regular, GraphicsUnit.Point);
+
+            InitializeChrome();
+            BuildAllPages();
+
+            // Set AutoScaleMode & ClientSize AFTER all controls are added so WinForms scales every control uniformly at 125%/150% DPI.
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(820, 580);
+
+            ResumeLayout(false);
+            PerformLayout();
+
+            _pollTimer = new Timer();
+            _pollTimer.Interval = 1500;
+            _pollTimer.Tick += OnPollAssociation;
 
             ApplyLanguage();
 
@@ -204,48 +222,30 @@ namespace EdgeRedirectorSetup
         private void InitializeChrome()
         {
             Text = Strings.F("win.title", RegistryManager.Version);
-            Font = new Font("Malgun Gothic", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
-            BackColor = Color.White;
-            ForeColor = TextPrimary;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            ClientSize = new Size(780, 540);
 
             // Left sidebar
             _sidebar = new Panel();
+            _sidebar.Size = new Size(216, 518);
             _sidebar.Dock = DockStyle.Left;
-            _sidebar.Width = 208;
             _sidebar.BackColor = SidebarBg;
 
-            Label brand = new Label();
-            brand.Text = "EdgeRedirector";
+            Label brand = MakeLabel("EdgeRedirector", 18, 20, 180, 28, TextPrimary);
             brand.Font = new Font("Malgun Gothic", 12.5f, FontStyle.Bold, GraphicsUnit.Point);
             brand.ForeColor = AccentBlue;
-            brand.AutoSize = false;
-            brand.Bounds = new Rectangle(18, 20, 174, 28);
             _sidebar.Controls.Add(brand);
 
-            _lblSubBrand = new Label();
+            _lblSubBrand = MakeLabel("", 18, 50, 180, 40, TextMuted);
             _lblSubBrand.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblSubBrand.ForeColor = TextMuted;
-            _lblSubBrand.AutoSize = false;
-            _lblSubBrand.Bounds = new Rectangle(18, 50, 174, 38);
             _sidebar.Controls.Add(_lblSubBrand);
 
             Panel sep = new Panel();
             sep.BackColor = BorderGray;
-            sep.Bounds = new Rectangle(18, 94, 172, 1);
+            sep.Bounds = new Rectangle(18, 96, 180, 1);
             _sidebar.Controls.Add(sep);
 
             // Language switcher (English default, Korean selectable)
-            _lblLangTitle = new Label();
+            _lblLangTitle = MakeLabel("", 18, 108, 180, 20, TextMuted);
             _lblLangTitle.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblLangTitle.ForeColor = TextMuted;
-            _lblLangTitle.AutoSize = false;
-            _lblLangTitle.Bounds = new Rectangle(18, 106, 172, 18);
             _sidebar.Controls.Add(_lblLangTitle);
 
             _cbLang = new ComboBox();
@@ -253,7 +253,7 @@ namespace EdgeRedirectorSetup
             _cbLang.Font = new Font("Malgun Gothic", 9f, FontStyle.Regular, GraphicsUnit.Point);
             _cbLang.Items.Add("English");
             _cbLang.Items.Add("한국어");
-            _cbLang.Bounds = new Rectangle(18, 126, 172, 26);
+            _cbLang.Bounds = new Rectangle(18, 130, 180, 26);
             _suppressLangEvent = true;
             _cbLang.SelectedIndex = string.Equals(Strings.CurrentLanguage, "ko", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             _suppressLangEvent = false;
@@ -262,32 +262,29 @@ namespace EdgeRedirectorSetup
 
             Panel sep2 = new Panel();
             sep2.BackColor = BorderGray;
-            sep2.Bounds = new Rectangle(18, 164, 172, 1);
+            sep2.Bounds = new Rectangle(18, 168, 180, 1);
             _sidebar.Controls.Add(sep2);
 
             _stepLabels = new Label[5];
             for (int i = 0; i < _stepLabels.Length; i++)
             {
-                Label lbl = new Label();
-                lbl.AutoSize = false;
-                lbl.Bounds = new Rectangle(18, 180 + (i * 38), 174, 28);
+                Label lbl = MakeLabel("", 18, 184 + (i * 38), 182, 28, TextMuted);
                 lbl.TextAlign = ContentAlignment.MiddleLeft;
-                lbl.ForeColor = TextMuted;
                 _stepLabels[i] = lbl;
                 _sidebar.Controls.Add(lbl);
             }
 
-            _lblSidebarNote = new Label();
+            _lblSidebarNote = MakeLabel("", 0, 0, 216, 72, TextMuted);
             _lblSidebarNote.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblSidebarNote.ForeColor = TextMuted;
-            _lblSidebarNote.AutoSize = false;
-            _lblSidebarNote.Bounds = new Rectangle(18, 422, 174, 48);
+            _lblSidebarNote.Dock = DockStyle.Bottom;
+            _lblSidebarNote.Padding = new Padding(18, 0, 14, 18);
+            _lblSidebarNote.TextAlign = ContentAlignment.BottomLeft;
             _sidebar.Controls.Add(_lblSidebarNote);
 
-            // Bottom footer bar
+            // Bottom footer bar (spans FULL form width because it is added LAST to Controls!)
             _footer = new Panel();
+            _footer.Size = new Size(820, 62);
             _footer.Dock = DockStyle.Bottom;
-            _footer.Height = 60;
             _footer.BackColor = Color.FromArgb(248, 249, 251);
 
             Panel footerLine = new Panel();
@@ -296,27 +293,45 @@ namespace EdgeRedirectorSetup
             footerLine.BackColor = BorderGray;
             _footer.Controls.Add(footerLine);
 
-            _btnBack = MakeButton("", 434, 14, 96, 33, false);
-            _btnBack.Click += OnBackClick;
+            _footerButtons = new FlowLayoutPanel();
+            _footerButtons.Dock = DockStyle.Right;
+            _footerButtons.FlowDirection = FlowDirection.RightToLeft;
+            _footerButtons.AutoSize = true;
+            _footerButtons.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _footerButtons.WrapContents = false;
+            _footerButtons.Padding = new Padding(0, 13, 20, 13);
+            _footerButtons.BackColor = Color.Transparent;
 
-            _btnNext = MakeButton("", 540, 14, 120, 33, true);
-            _btnNext.Click += OnNextClick;
-
-            _btnCancel = MakeButton("", 670, 14, 92, 33, false);
+            _btnCancel = MakeButton("", 0, 0, 100, 34, false);
+            _btnCancel.Margin = new Padding(10, 0, 0, 0);
             _btnCancel.Click += delegate { Close(); };
 
-            _footer.Controls.Add(_btnBack);
-            _footer.Controls.Add(_btnNext);
-            _footer.Controls.Add(_btnCancel);
+            _btnNext = MakeButton("", 0, 0, 124, 34, true);
+            _btnNext.Margin = new Padding(10, 0, 0, 0);
+            _btnNext.Click += OnNextClick;
+
+            _btnBack = MakeButton("", 0, 0, 100, 34, false);
+            _btnBack.Margin = new Padding(10, 0, 0, 0);
+            _btnBack.Click += OnBackClick;
+
+            // RTL order renders visually as: [Back] [Next] [Cancel]
+            _footerButtons.Controls.Add(_btnCancel);
+            _footerButtons.Controls.Add(_btnNext);
+            _footerButtons.Controls.Add(_btnBack);
+            _footer.Controls.Add(_footerButtons);
 
             // Right content host
             _contentHost = new Panel();
+            _contentHost.Size = new Size(604, 518);
             _contentHost.Dock = DockStyle.Fill;
             _contentHost.BackColor = Color.White;
+            _contentHost.AutoScroll = true;
 
+            // CRITICAL WinForms dock order (reverse priority): Fill -> Left -> Bottom.
+            // This ensures _footer spans the FULL 820px width beneath both _sidebar and _contentHost.
             Controls.Add(_contentHost);
-            Controls.Add(_footer);
             Controls.Add(_sidebar);
+            Controls.Add(_footer);
 
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
@@ -364,6 +379,7 @@ namespace EdgeRedirectorSetup
             };
             for (int i = 0; i < pages.Length; i++)
             {
+                pages[i].Bounds = new Rectangle(0, 0, 604, 518);
                 pages[i].Dock = DockStyle.Fill;
                 pages[i].Visible = false;
                 _contentHost.Controls.Add(pages[i]);
@@ -373,51 +389,56 @@ namespace EdgeRedirectorSetup
         private Panel BuildWelcomePage()
         {
             Panel p = new Panel();
-            _lblW1Heading = AddHeading(p, "", 28, 22, 516);
-            _lblW1Body = AddBody(p, "", 28, 56, 516, 70, TextPrimary);
+            p.Size = new Size(604, 518);
 
-            Panel box = MakeCard(28, 134, 516, 238, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblW1Heading = AddHeading(p, "", 28, 24, 548);
+            _lblW1Body = AddBody(p, "", 28, 60, 548, 76, TextPrimary);
 
-            _lblW1CardTitle = new Label();
+            Panel box = MakeCard(28, 146, 548, 248, Color.FromArgb(248, 250, 253), BorderGray);
+
+            _lblW1CardTitle = MakeLabel("", 18, 14, 512, 26, TextPrimary);
             _lblW1CardTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblW1CardTitle.Bounds = new Rectangle(18, 14, 480, 24);
             box.Controls.Add(_lblW1CardTitle);
 
             AddStatusRow(box, 52, out _lblW1RowBrowserKey, out _lblW1RowBrowserVal);
-            AddStatusRow(box, 96, out _lblW1RowEdgeKey, out _lblW1RowEdgeVal);
-            AddStatusRow(box, 140, out _lblW1RowLinkKey, out _lblW1RowLinkVal);
-            AddStatusRow(box, 184, out _lblW1RowConflictKey, out _lblW1RowConflictVal);
+            AddStatusRow(box, 98, out _lblW1RowEdgeKey, out _lblW1RowEdgeVal);
+            AddStatusRow(box, 144, out _lblW1RowLinkKey, out _lblW1RowLinkVal);
+            AddStatusRow(box, 190, out _lblW1RowConflictKey, out _lblW1RowConflictVal);
 
             p.Controls.Add(box);
-            _lblW1Footer = AddBody(p, "", 28, 392, 516, 46, TextMuted);
+            _lblW1Footer = AddBody(p, "", 28, 412, 548, 52, TextMuted);
             return p;
         }
 
         private Panel BuildBrowserPage()
         {
             Panel p = new Panel();
-            _lblW2Heading = AddHeading(p, "", 28, 22, 516);
-            _lblW2Body = AddBody(p, "", 28, 58, 516, 36, TextPrimary);
+            p.Size = new Size(604, 518);
+
+            _lblW2Heading = AddHeading(p, "", 28, 24, 548);
+            _lblW2Body = AddBody(p, "", 28, 60, 548, 38, TextPrimary);
 
             _rbAuto = new RadioButton();
+            _rbAuto.UseMnemonic = false;
             _rbAuto.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _rbAuto.Bounds = new Rectangle(30, 108, 500, 28);
+            _rbAuto.Bounds = new Rectangle(30, 112, 542, 28);
             _rbAuto.Checked = !string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase);
             _rbAuto.CheckedChanged += OnBrowserModeChanged;
             p.Controls.Add(_rbAuto);
 
-            _lblW2AutoDesc = AddBody(p, "", 52, 138, 488, 44, TextMuted);
+            _lblW2AutoDesc = AddBody(p, "", 54, 144, 522, 56, TextMuted);
 
             _rbCustom = new RadioButton();
+            _rbCustom.UseMnemonic = false;
             _rbCustom.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _rbCustom.Bounds = new Rectangle(30, 196, 500, 28);
+            _rbCustom.Bounds = new Rectangle(30, 206, 542, 28);
             _rbCustom.Checked = string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase);
             _rbCustom.CheckedChanged += OnBrowserModeChanged;
             p.Controls.Add(_rbCustom);
 
             _cbBrowsers = new ComboBox();
             _cbBrowsers.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cbBrowsers.Bounds = new Rectangle(52, 230, 380, 28);
+            _cbBrowsers.Bounds = new Rectangle(54, 240, 400, 28);
             for (int i = 0; i < _browsers.Count; i++)
             {
                 _cbBrowsers.Items.Add(_browsers[i]);
@@ -432,22 +453,21 @@ namespace EdgeRedirectorSetup
             }
             p.Controls.Add(_cbBrowsers);
 
-            _btnBrowse = MakeButton("", 442, 228, 100, 30, false);
+            _btnBrowse = MakeButton("", 464, 238, 110, 30, false);
             _btnBrowse.Click += OnBrowseBrowser;
             p.Controls.Add(_btnBrowse);
 
-            _lblBrowserHint = new Label();
-            _lblBrowserHint.Bounds = new Rectangle(52, 268, 490, 44);
+            _lblBrowserHint = MakeLabel("", 54, 278, 520, 48, WarnText);
             _lblBrowserHint.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblBrowserHint.ForeColor = WarnText;
             p.Controls.Add(_lblBrowserHint);
 
             _btnHoloToggle = new Button();
+            _btnHoloToggle.UseMnemonic = false;
             _btnHoloToggle.FlatStyle = FlatStyle.Flat;
             _btnHoloToggle.FlatAppearance.BorderSize = 0;
             _btnHoloToggle.ForeColor = TextMuted;
             _btnHoloToggle.TextAlign = ContentAlignment.MiddleLeft;
-            _btnHoloToggle.Bounds = new Rectangle(28, 328, 460, 26);
+            _btnHoloToggle.Bounds = new Rectangle(28, 336, 520, 26);
             _btnHoloToggle.Cursor = Cursors.Hand;
             _btnHoloToggle.Click += delegate
             {
@@ -456,11 +476,12 @@ namespace EdgeRedirectorSetup
             };
             p.Controls.Add(_btnHoloToggle);
 
-            _holoPanel = MakeCard(30, 358, 512, 58, Color.FromArgb(248, 250, 253), BorderGray);
+            _holoPanel = MakeCard(30, 368, 544, 62, Color.FromArgb(248, 250, 253), BorderGray);
             _holoPanel.Visible = false;
             _chkHolo = new CheckBox();
+            _chkHolo.UseMnemonic = false;
             _chkHolo.Checked = _config.HandleHolographic;
-            _chkHolo.Bounds = new Rectangle(14, 16, 482, 26);
+            _chkHolo.Bounds = new Rectangle(16, 18, 512, 26);
             _holoPanel.Controls.Add(_chkHolo);
             p.Controls.Add(_holoPanel);
 
@@ -471,60 +492,53 @@ namespace EdgeRedirectorSetup
         private Panel BuildSummaryPage()
         {
             Panel p = new Panel();
-            _lblW3Heading = AddHeading(p, "", 28, 22, 516);
+            p.Size = new Size(604, 518);
 
-            Panel changeCard = MakeCard(28, 66, 516, 142, Color.FromArgb(248, 250, 253), BorderGray);
-            _lblW3ChangeTitle = new Label();
+            _lblW3Heading = AddHeading(p, "", 28, 24, 548);
+
+            Panel changeCard = MakeCard(28, 68, 548, 152, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblW3ChangeTitle = MakeLabel("", 18, 14, 512, 26, TextPrimary);
             _lblW3ChangeTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblW3ChangeTitle.Bounds = new Rectangle(18, 14, 480, 24);
             changeCard.Controls.Add(_lblW3ChangeTitle);
 
-            _lblW3Change1 = new Label();
-            _lblW3Change1.Bounds = new Rectangle(22, 46, 476, 24);
+            _lblW3Change1 = MakeLabel("", 22, 48, 506, 26, TextPrimary);
             changeCard.Controls.Add(_lblW3Change1);
 
-            _lblW3Change2 = new Label();
-            _lblW3Change2.Bounds = new Rectangle(22, 74, 476, 24);
+            _lblW3Change2 = MakeLabel("", 22, 78, 506, 26, TextPrimary);
             changeCard.Controls.Add(_lblW3Change2);
 
-            _lblSummaryBrowser = new Label();
-            _lblSummaryBrowser.ForeColor = AccentBlue;
-            _lblSummaryBrowser.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblSummaryBrowser.Bounds = new Rectangle(22, 104, 476, 24);
+            _lblSummaryBrowser = MakeLabel("", 22, 112, 506, 26, AccentBlue);
+            _lblSummaryBrowser.Font = new Font("Malgun Gothic", 9.3f, FontStyle.Bold, GraphicsUnit.Point);
             changeCard.Controls.Add(_lblSummaryBrowser);
 
             p.Controls.Add(changeCard);
 
-            _lblSummaryHolo = new Label();
-            _lblSummaryHolo.ForeColor = TextMuted;
+            _lblSummaryHolo = MakeLabel("", 30, 230, 544, 24, TextMuted);
             _lblSummaryHolo.Font = new Font("Malgun Gothic", 8.6f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblSummaryHolo.Bounds = new Rectangle(30, 218, 512, 22);
             p.Controls.Add(_lblSummaryHolo);
 
-            Panel safeCard = MakeCard(28, 250, 516, 126, SuccessBg, SuccessBorder);
-            _lblW3SafeTitle = new Label();
+            Panel safeCard = MakeCard(28, 264, 548, 136, SuccessBg, SuccessBorder);
+            _lblW3SafeTitle = MakeLabel("", 18, 14, 512, 26, Color.FromArgb(24, 96, 48));
             _lblW3SafeTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblW3SafeTitle.ForeColor = Color.FromArgb(24, 96, 48);
-            _lblW3SafeTitle.Bounds = new Rectangle(18, 14, 480, 24);
             safeCard.Controls.Add(_lblW3SafeTitle);
 
-            _lblW3SafeBody = new Label();
-            _lblW3SafeBody.Bounds = new Rectangle(18, 42, 482, 74);
-            _lblW3SafeBody.ForeColor = Color.FromArgb(30, 66, 40);
+            _lblW3SafeBody = MakeLabel("", 18, 44, 512, 82, Color.FromArgb(30, 66, 40));
             safeCard.Controls.Add(_lblW3SafeBody);
             p.Controls.Add(safeCard);
 
-            _lblW3Footer = AddBody(p, "", 28, 396, 516, 28, TextMuted);
+            _lblW3Footer = AddBody(p, "", 28, 418, 548, 32, TextMuted);
             return p;
         }
 
         private Panel BuildInstallPage()
         {
             Panel p = new Panel();
-            _lblW4Heading = AddHeading(p, "", 28, 20, 516);
+            p.Size = new Size(604, 518);
+
+            _lblW4Heading = AddHeading(p, "", 28, 20, 548);
 
             _pbInstall = new ProgressBar();
-            _pbInstall.Bounds = new Rectangle(28, 54, 516, 16);
+            _pbInstall.Bounds = new Rectangle(28, 54, 548, 16);
             _pbInstall.Minimum = 0;
             _pbInstall.Maximum = 100;
             _pbInstall.Value = 0;
@@ -537,55 +551,44 @@ namespace EdgeRedirectorSetup
             _txtInstallLog.BackColor = Color.FromArgb(248, 250, 253);
             _txtInstallLog.BorderStyle = BorderStyle.FixedSingle;
             _txtInstallLog.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            _txtInstallLog.Bounds = new Rectangle(28, 80, 516, 76);
+            _txtInstallLog.Bounds = new Rectangle(28, 80, 548, 76);
             p.Controls.Add(_txtInstallLog);
 
             // Auto-success card
-            _pnlAutoSuccess = MakeCard(28, 170, 516, 134, SuccessBg, SuccessBorder);
+            _pnlAutoSuccess = MakeCard(28, 170, 548, 144, SuccessBg, SuccessBorder);
             _pnlAutoSuccess.Visible = false;
-            _lblOkTitle = new Label();
+            _lblOkTitle = MakeLabel("", 20, 18, 508, 28, Color.FromArgb(24, 96, 48));
             _lblOkTitle.Font = new Font("Malgun Gothic", 11f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblOkTitle.ForeColor = Color.FromArgb(24, 96, 48);
-            _lblOkTitle.Bounds = new Rectangle(20, 18, 476, 26);
             _pnlAutoSuccess.Controls.Add(_lblOkTitle);
 
-            _lblAutoSuccessText = new Label();
+            _lblAutoSuccessText = MakeLabel("", 20, 54, 508, 72, Color.FromArgb(30, 66, 40));
             _lblAutoSuccessText.Font = new Font("Malgun Gothic", 9.6f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblAutoSuccessText.ForeColor = Color.FromArgb(30, 66, 40);
-            _lblAutoSuccessText.Bounds = new Rectangle(20, 50, 476, 66);
             _pnlAutoSuccess.Controls.Add(_lblAutoSuccessText);
             p.Controls.Add(_pnlAutoSuccess);
 
             // Guided Default Apps fallback card
-            _pnlManualGuide = MakeCard(28, 166, 516, 214, InfoBg, InfoBorder);
+            _pnlManualGuide = MakeCard(28, 166, 548, 224, InfoBg, InfoBorder);
             _pnlManualGuide.Visible = false;
-            _lblManualTitle = new Label();
+            _lblManualTitle = MakeLabel("", 18, 12, 512, 24, WarnText);
             _lblManualTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblManualTitle.ForeColor = WarnText;
-            _lblManualTitle.Bounds = new Rectangle(18, 12, 480, 24);
             _pnlManualGuide.Controls.Add(_lblManualTitle);
 
-            _lblManualSub = new Label();
+            _lblManualSub = MakeLabel("", 18, 38, 512, 24, TextPrimary);
             _lblManualSub.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblManualSub.ForeColor = TextPrimary;
-            _lblManualSub.Bounds = new Rectangle(18, 36, 480, 22);
             _pnlManualGuide.Controls.Add(_lblManualSub);
 
-            _btnOpenDefaultApps = MakeButton("", 18, 62, 236, 34, true);
+            _btnOpenDefaultApps = MakeButton("", 18, 66, 246, 34, true);
             _btnOpenDefaultApps.Click += OnOpenDefaultApps;
             _pnlManualGuide.Controls.Add(_btnOpenDefaultApps);
 
-            _lblManualStatus = new Label();
+            _lblManualStatus = MakeLabel("", 274, 64, 258, 40, TextMuted);
             _lblManualStatus.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblManualStatus.ForeColor = TextMuted;
-            _lblManualStatus.Bounds = new Rectangle(262, 62, 238, 36);
             _pnlManualGuide.Controls.Add(_lblManualStatus);
 
-            _lblStep1 = new Label();
-            _lblStep1.Bounds = new Rectangle(18, 108, 404, 24);
+            _lblStep1 = MakeLabel("", 18, 114, 426, 26, TextPrimary);
             _pnlManualGuide.Controls.Add(_lblStep1);
 
-            _btnCopyAppName = MakeButton("", 428, 104, 70, 26, false);
+            _btnCopyAppName = MakeButton("", 452, 110, 78, 28, false);
             _btnCopyAppName.Click += delegate
             {
                 try
@@ -598,32 +601,29 @@ namespace EdgeRedirectorSetup
             };
             _pnlManualGuide.Controls.Add(_btnCopyAppName);
 
-            _lblStep2 = new Label();
-            _lblStep2.Bounds = new Rectangle(18, 136, 480, 24);
+            _lblStep2 = MakeLabel("", 18, 142, 512, 26, TextPrimary);
             _pnlManualGuide.Controls.Add(_lblStep2);
 
-            _lblStep3 = new Label();
-            _lblStep3.Bounds = new Rectangle(18, 162, 480, 24);
+            _lblStep3 = MakeLabel("", 18, 168, 512, 26, TextPrimary);
             _pnlManualGuide.Controls.Add(_lblStep3);
 
-            _lblManualHint = new Label();
+            _lblManualHint = MakeLabel("", 18, 196, 512, 22, TextMuted);
             _lblManualHint.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblManualHint.ForeColor = TextMuted;
-            _lblManualHint.Bounds = new Rectangle(18, 188, 480, 20);
             _pnlManualGuide.Controls.Add(_lblManualHint);
             p.Controls.Add(_pnlManualGuide);
 
             // Optional collapsible advanced IFEO section (shown ONLY when Edge is installed)
             _pnlAdvancedIfeo = new Panel();
-            _pnlAdvancedIfeo.Bounds = new Rectangle(28, 386, 516, 78);
+            _pnlAdvancedIfeo.Bounds = new Rectangle(28, 400, 548, 86);
             _pnlAdvancedIfeo.Visible = false;
 
             _btnIfeoToggle = new Button();
+            _btnIfeoToggle.UseMnemonic = false;
             _btnIfeoToggle.FlatStyle = FlatStyle.Flat;
             _btnIfeoToggle.FlatAppearance.BorderSize = 0;
             _btnIfeoToggle.ForeColor = TextMuted;
             _btnIfeoToggle.TextAlign = ContentAlignment.MiddleLeft;
-            _btnIfeoToggle.Bounds = new Rectangle(0, 0, 420, 24);
+            _btnIfeoToggle.Bounds = new Rectangle(0, 0, 480, 26);
             _btnIfeoToggle.Cursor = Cursors.Hand;
             _btnIfeoToggle.Click += delegate
             {
@@ -633,16 +633,14 @@ namespace EdgeRedirectorSetup
             _pnlAdvancedIfeo.Controls.Add(_btnIfeoToggle);
 
             _pnlIfeoBody = new Panel();
-            _pnlIfeoBody.Bounds = new Rectangle(0, 26, 516, 48);
+            _pnlIfeoBody.Bounds = new Rectangle(0, 28, 548, 52);
             _pnlIfeoBody.Visible = false;
 
-            _lblIfeoDesc = new Label();
-            _lblIfeoDesc.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblIfeoDesc.ForeColor = TextMuted;
-            _lblIfeoDesc.Bounds = new Rectangle(4, 6, 344, 38);
+            _lblIfeoDesc = MakeLabel("", 4, 6, 362, 42, TextMuted);
+            _lblIfeoDesc.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
             _pnlIfeoBody.Controls.Add(_lblIfeoDesc);
 
-            _btnApplyIfeo = MakeButton("", 356, 6, 158, 32, false);
+            _btnApplyIfeo = MakeButton("", 374, 8, 172, 34, false);
             _btnApplyIfeo.Click += OnApplyIfeoClick;
             _pnlIfeoBody.Controls.Add(_btnApplyIfeo);
 
@@ -655,53 +653,50 @@ namespace EdgeRedirectorSetup
         private Panel BuildFinishPage()
         {
             Panel p = new Panel();
-            _lblW5Heading = AddHeading(p, "", 28, 22, 516);
+            p.Size = new Size(604, 518);
 
-            _lblFinishStatus = new Label();
+            _lblW5Heading = AddHeading(p, "", 28, 24, 548);
+
+            _lblFinishStatus = MakeLabel("", 28, 62, 548, 48, TextPrimary);
             _lblFinishStatus.Font = new Font("Malgun Gothic", 9.6f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblFinishStatus.Bounds = new Rectangle(28, 60, 516, 46);
             p.Controls.Add(_lblFinishStatus);
 
-            Panel testCard = MakeCard(28, 120, 516, 174, Color.FromArgb(248, 250, 253), BorderGray);
-            _lblW5TestTitle = new Label();
+            Panel testCard = MakeCard(28, 124, 548, 184, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblW5TestTitle = MakeLabel("", 20, 14, 508, 26, TextPrimary);
             _lblW5TestTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblW5TestTitle.Bounds = new Rectangle(20, 14, 476, 24);
             testCard.Controls.Add(_lblW5TestTitle);
 
-            _btnRunTest = MakeButton("", 20, 46, 300, 38, true);
+            _btnRunTest = MakeButton("", 20, 48, 320, 40, true);
             _btnRunTest.Click += OnRunTestClick;
             testCard.Controls.Add(_btnRunTest);
 
-            _lblTestExpect = new Label();
-            _lblTestExpect.Bounds = new Rectangle(20, 96, 476, 66);
-            _lblTestExpect.ForeColor = TextPrimary;
+            _lblTestExpect = MakeLabel("", 20, 100, 508, 72, TextPrimary);
             testCard.Controls.Add(_lblTestExpect);
             p.Controls.Add(testCard);
 
-            Panel removeCard = MakeCard(28, 314, 516, 80, Color.FromArgb(248, 249, 251), BorderGray);
-            _lblW5RemoveTitle = new Label();
+            Panel removeCard = MakeCard(28, 328, 548, 84, Color.FromArgb(248, 249, 251), BorderGray);
+            _lblW5RemoveTitle = MakeLabel("", 18, 12, 512, 24, TextPrimary);
             _lblW5RemoveTitle.Font = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblW5RemoveTitle.Bounds = new Rectangle(18, 12, 480, 22);
             removeCard.Controls.Add(_lblW5RemoveTitle);
 
-            _lblW5RemovePath = new Label();
-            _lblW5RemovePath.ForeColor = TextMuted;
-            _lblW5RemovePath.Bounds = new Rectangle(18, 38, 480, 28);
+            _lblW5RemovePath = MakeLabel("", 18, 40, 512, 32, TextMuted);
             removeCard.Controls.Add(_lblW5RemovePath);
             p.Controls.Add(removeCard);
 
-            _lblW5Footer = AddBody(p, "", 28, 412, 516, 28, TextMuted);
+            _lblW5Footer = AddBody(p, "", 28, 430, 548, 32, TextMuted);
             return p;
         }
 
         private Panel BuildMaintenancePage()
         {
             Panel p = new Panel();
-            _lblMaintHeading = AddHeading(p, "", 28, 24, 516);
-            _lblMaintSub = AddBody(p, "", 28, 60, 516, 28, TextMuted);
+            p.Size = new Size(604, 518);
 
-            Panel repairCard = MakeCard(28, 108, 516, 94, Color.FromArgb(248, 250, 253), BorderGray);
-            _btnMaintRepair = MakeButton("", 20, 24, 244, 42, !_forceUninstallMode);
+            _lblMaintHeading = AddHeading(p, "", 28, 26, 548);
+            _lblMaintSub = AddBody(p, "", 28, 64, 548, 30, TextMuted);
+
+            Panel repairCard = MakeCard(28, 114, 548, 104, Color.FromArgb(248, 250, 253), BorderGray);
+            _btnMaintRepair = MakeButton("", 20, 28, 254, 44, !_forceUninstallMode);
             _btnMaintRepair.Click += delegate
             {
                 _installDone = false;
@@ -709,14 +704,12 @@ namespace EdgeRedirectorSetup
             };
             repairCard.Controls.Add(_btnMaintRepair);
 
-            _lblMaintRepairDesc = new Label();
-            _lblMaintRepairDesc.ForeColor = TextMuted;
-            _lblMaintRepairDesc.Bounds = new Rectangle(276, 22, 224, 52);
+            _lblMaintRepairDesc = MakeLabel("", 288, 24, 242, 58, TextMuted);
             repairCard.Controls.Add(_lblMaintRepairDesc);
             p.Controls.Add(repairCard);
 
-            Panel removeCard = MakeCard(28, 224, 516, 104, Color.FromArgb(255, 245, 245), Color.FromArgb(214, 150, 150));
-            _btnMaintRemove = MakeButton("", 20, 28, 244, 42, _forceUninstallMode);
+            Panel removeCard = MakeCard(28, 238, 548, 108, Color.FromArgb(255, 245, 245), Color.FromArgb(214, 150, 150));
+            _btnMaintRemove = MakeButton("", 20, 30, 254, 44, _forceUninstallMode);
             _btnMaintRemove.Click += delegate
             {
                 DialogResult ans = MessageBox.Show(
@@ -732,9 +725,7 @@ namespace EdgeRedirectorSetup
             };
             removeCard.Controls.Add(_btnMaintRemove);
 
-            _lblMaintRemoveDesc = new Label();
-            _lblMaintRemoveDesc.ForeColor = Color.FromArgb(120, 48, 48);
-            _lblMaintRemoveDesc.Bounds = new Rectangle(276, 26, 224, 52);
+            _lblMaintRemoveDesc = MakeLabel("", 288, 26, 242, 58, Color.FromArgb(120, 48, 48));
             removeCard.Controls.Add(_lblMaintRemoveDesc);
             p.Controls.Add(removeCard);
 
@@ -744,10 +735,12 @@ namespace EdgeRedirectorSetup
         private Panel BuildUninstallPage()
         {
             Panel p = new Panel();
-            _lblUninstallTitle = AddHeading(p, "", 28, 24, 516);
+            p.Size = new Size(604, 518);
+
+            _lblUninstallTitle = AddHeading(p, "", 28, 26, 548);
 
             _pbUninstall = new ProgressBar();
-            _pbUninstall.Bounds = new Rectangle(28, 66, 516, 18);
+            _pbUninstall.Bounds = new Rectangle(28, 68, 548, 18);
             _pbUninstall.Minimum = 0;
             _pbUninstall.Maximum = 100;
             p.Controls.Add(_pbUninstall);
@@ -757,7 +750,7 @@ namespace EdgeRedirectorSetup
             _txtUninstallLog.ReadOnly = true;
             _txtUninstallLog.ScrollBars = ScrollBars.Vertical;
             _txtUninstallLog.BackColor = Color.FromArgb(248, 250, 253);
-            _txtUninstallLog.Bounds = new Rectangle(28, 100, 516, 228);
+            _txtUninstallLog.Bounds = new Rectangle(28, 104, 548, 240);
             p.Controls.Add(_txtUninstallLog);
 
             return p;
@@ -901,7 +894,6 @@ namespace EdgeRedirectorSetup
                 _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
             }
 
-            // Footer buttons for current page
             UpdateFooterButtons(_currentPage);
         }
 
@@ -1493,38 +1485,39 @@ namespace EdgeRedirectorSetup
             }
         }
 
-        private Label AddHeading(Control parent, string text, int x, int y, int w)
+        private Label MakeLabel(string text, int x, int y, int w, int h, Color color)
         {
             Label lbl = new Label();
+            lbl.UseMnemonic = false;
+            lbl.AutoSize = false;
             lbl.Text = text;
+            lbl.ForeColor = color;
+            lbl.Bounds = new Rectangle(x, y, w, h);
+            return lbl;
+        }
+
+        private Label AddHeading(Control parent, string text, int x, int y, int w)
+        {
+            Label lbl = MakeLabel(text, x, y, w, 32, TextPrimary);
             lbl.Font = new Font("Malgun Gothic", 13.5f, FontStyle.Bold, GraphicsUnit.Point);
-            lbl.ForeColor = TextPrimary;
-            lbl.Bounds = new Rectangle(x, y, w, 30);
             parent.Controls.Add(lbl);
             return lbl;
         }
 
         private Label AddBody(Control parent, string text, int x, int y, int w, int h, Color color)
         {
-            Label lbl = new Label();
-            lbl.Text = text;
-            lbl.ForeColor = color;
-            lbl.Bounds = new Rectangle(x, y, w, h);
+            Label lbl = MakeLabel(text, x, y, w, h, color);
             parent.Controls.Add(lbl);
             return lbl;
         }
 
         private void AddStatusRow(Control parent, int y, out Label lblKey, out Label lblVal)
         {
-            lblKey = new Label();
+            lblKey = MakeLabel("", 18, y, 140, 38, TextMuted);
             lblKey.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
-            lblKey.ForeColor = TextMuted;
-            lblKey.Bounds = new Rectangle(18, y, 138, 36);
             parent.Controls.Add(lblKey);
 
-            lblVal = new Label();
-            lblVal.ForeColor = TextPrimary;
-            lblVal.Bounds = new Rectangle(160, y, 340, 40);
+            lblVal = MakeLabel("", 164, y, 366, 44, TextPrimary);
             parent.Controls.Add(lblVal);
         }
 
@@ -1546,6 +1539,7 @@ namespace EdgeRedirectorSetup
         private Button MakeButton(string text, int x, int y, int w, int h, bool primary)
         {
             Button btn = new Button();
+            btn.UseMnemonic = false;
             btn.Text = text;
             btn.Bounds = new Rectangle(x, y, w, h);
             btn.FlatStyle = FlatStyle.Flat;
@@ -1573,5 +1567,89 @@ namespace EdgeRedirectorSetup
             }
             box.AppendText("• " + line);
         }
+
+#if UI_QA
+        public void QaSetLanguage(string lang)
+        {
+            _suppressLangEvent = true;
+            Strings.CurrentLanguage = lang;
+            _config.Language = lang;
+            _cbLang.SelectedIndex = string.Equals(lang, "ko", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            _suppressLangEvent = false;
+            ApplyLanguage();
+        }
+
+        public void QaShowScreen(string screenName)
+        {
+            if (screenName == "welcome")
+            {
+                ShowPage(WizardPage.Welcome);
+            }
+            else if (screenName == "browser")
+            {
+                _holoPanel.Visible = true;
+                UpdateHoloToggleText();
+                ShowPage(WizardPage.BrowserSelect);
+            }
+            else if (screenName == "summary")
+            {
+                UpdateSummaryLabels();
+                ShowPage(WizardPage.Summary);
+            }
+            else if (screenName == "install_auto")
+            {
+                _installDone = true;
+                _pbInstall.Value = 100;
+                _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_auto");
+                _pnlManualGuide.Visible = false;
+                _pnlAdvancedIfeo.Visible = false;
+                _lblAutoSuccessText.Text = Strings.F("w4.ok_body", GetFriendlyTargetBrowserName());
+                _pnlAutoSuccess.Visible = true;
+                ShowPage(WizardPage.InstallAndVerify);
+            }
+            else if (screenName == "install_manual")
+            {
+                _installDone = true;
+                _pbInstall.Value = 100;
+                _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_manual");
+                _pnlAutoSuccess.Visible = false;
+                _pnlManualGuide.Visible = true;
+                _pnlAdvancedIfeo.Visible = true;
+                _pnlIfeoBody.Visible = true;
+                UpdateIfeoToggleText();
+                ShowPage(WizardPage.InstallAndVerify);
+            }
+            else if (screenName == "finish")
+            {
+                _diag.ProtocolPointsToUs = true;
+                ShowPage(WizardPage.Finish);
+                _diag.ProtocolPointsToUs = true;
+                UpdateFinishLabels();
+            }
+            else if (screenName == "maintenance")
+            {
+                ShowPage(WizardPage.Maintenance);
+            }
+            else if (screenName == "uninstall")
+            {
+                _uninstallDone = true;
+                _pbUninstall.Value = 100;
+                _lblUninstallTitle.Text = Strings.T("uninst.heading_done");
+                _txtUninstallLog.Text = "• " + Strings.T("eng.unregistering") + Environment.NewLine + "• " + Strings.T("eng.removed_all");
+                ShowPage(WizardPage.UninstallProgress);
+            }
+        }
+
+        public Panel QaFooter { get { return _footer; } }
+        public FlowLayoutPanel QaFooterButtons { get { return _footerButtons; } }
+        public void QaSanitizeWelcomeForDocs()
+        {
+            _diag.EdgeInstalled = false;
+            _diag.ProtocolPointsToUs = false;
+            _diag.IfeoStatus = IfeoState.None;
+            _diag.IfeoConflictDetail = string.Empty;
+            ApplyLanguage();
+        }
+#endif
     }
 }

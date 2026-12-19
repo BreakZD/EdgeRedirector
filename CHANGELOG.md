@@ -1,0 +1,19 @@
+# Changelog
+
+## v0.1 (2026-12-19)
+
+Initial public release of **EdgeRedirector**.
+
+### Highlights
+- Single zero-dependency Windows GUI setup wizard (`EdgeRedirectorSetup.exe`) built with inbox .NET Framework 4.x `csc.exe`.
+- Non-resident, write-once architecture: zero background processes, services, or tray daemons.
+- Zero-admin per-user (`HKCU`) protocol handler for `microsoft-edge:` (and optional `microsoft-edge-holographic:`).
+- Dynamic runtime resolution of the true system default HTTPS browser via Win32 `AssocQueryStringW` (compatible with Windows 11 Build 26300+ `UCPD` / `UserChoiceLatest`).
+- Strict URL extraction & security validation:
+  - Supports direct `microsoft-edge:https://...`, `microsoft-edge://https://...`, Spotlight/Widgets `?url=...` (including unencoded inner `?` and up to 2-pass percent-decoding), bare hosts, and IFEO multi-arg forms.
+  - Strict `http` / `https` allowlist; rejects `file:`, `javascript:`, `data:`, `edge://`, `ms-settings:`, CR/LF/NUL, quotes, and leading-dash flags.
+  - Multi-layer loop prevention (`EDGEREDIRECTOR_HOP` env var, self/Edge/WebView2 target blocking).
+- Beginner-friendly 5-step Korean GUI wizard with plain-language explanations, live `ms-settings:defaultapps` connection detection, copy button for quick search, and built-in redirect test.
+- Maintenance / Uninstall mode integrated with Windows Installed Apps (`시작 → 설정 → 앱 → 설치된 앱`) with ownership-verified cleanup and CWD-safe self-deletion.
+- Optional conflict-gated Admin IFEO helper (`HKLM\...\IFEO\msedge.exe\EdgeRedirector`, `RegistryView.Registry64`, binary pinned to `C:\Program Files\EdgeRedirector\`) that detects and refuses to overwrite third-party tools such as `MSEdgeRedirect` (`MSER1..4`).
+- Full CLI automation support (`/S`, `/uninstall`, `/status`, `/browser <path|auto>`, `/ifeo-apply`, `/ifeo-remove`) with documented exit codes (`0`–`6`) and piped stdout handling under `/target:winexe`.

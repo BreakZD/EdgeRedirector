@@ -1,0 +1,18 @@
+# Build artifacts
+build/
+dist/
+*.exe
+*.dll
+*.pdb
+
+# Private / reference documents (never commit)
+*.pdf
+
+# Logs / temp / local user files
+*.log
+*.user
+*.tmp
+config.ini
+.vs/
+bin/
+obj/

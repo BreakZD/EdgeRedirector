@@ -13,40 +13,60 @@ namespace EdgeRedirectorSetup
     {
         private enum WizardPage
         {
-            Welcome = 0,
-            BrowserSelect = 1,
-            Summary = 2,
-            InstallAndVerify = 3,
-            Finish = 4,
+            SmartSetup = 0,
+            AutoApply = 1,
+            Finish = 2,
             Maintenance = 10,
             UninstallProgress = 11
         }
 
+        private sealed class BrowserChoiceItem
+        {
+            public bool IsAuto { get; set; }
+            public string ExePath { get; set; }
+            public string FriendlyName { get; set; }
+            public string DisplayText { get; set; }
+
+            public override string ToString()
+            {
+                return DisplayText ?? string.Empty;
+            }
+        }
+
         private readonly Color AccentBlue = Color.FromArgb(0, 103, 192);
         private readonly Color SidebarBg = Color.FromArgb(243, 246, 251);
-        private readonly Color BorderGray = Color.FromArgb(222, 226, 234);
+        private readonly Color BorderGray = Color.FromArgb(220, 225, 234);
         private readonly Color TextPrimary = Color.FromArgb(28, 32, 38);
         private readonly Color TextMuted = Color.FromArgb(92, 100, 112);
         private readonly Color SuccessBg = Color.FromArgb(232, 246, 237);
         private readonly Color SuccessBorder = Color.FromArgb(52, 152, 86);
-        private readonly Color InfoBg = Color.FromArgb(255, 248, 225);
-        private readonly Color InfoBorder = Color.FromArgb(214, 162, 24);
+        private readonly Color SuccessText = Color.FromArgb(22, 92, 46);
+        private readonly Color InfoBg = Color.FromArgb(238, 245, 255);
+        private readonly Color InfoBorder = Color.FromArgb(56, 128, 214);
+        private readonly Color WarnBg = Color.FromArgb(255, 248, 225);
+        private readonly Color WarnBorder = Color.FromArgb(214, 162, 24);
         private readonly Color WarnText = Color.FromArgb(148, 86, 0);
+        private readonly Color CardNeutralBg = Color.FromArgb(249, 250, 252);
 
         private WizardPage _currentPage;
         private readonly bool _forceUninstallMode;
         private DiagnosticInfo _diag;
         private ConfigStore _config;
         private List<BrowserInfo> _browsers;
-        private bool _installDone;
-        private bool _uninstallDone;
+        private string _customBrowsedPath = string.Empty;
+        private string _wingetPath = string.Empty;
         private bool _operationRunning;
         private bool _suppressLangEvent;
+        private bool _suppressBrowserEvent;
+        private bool _optsExpanded;
         private bool _settingsOpened;
         private bool _copiedClicked;
-        private bool _holoExpanded;
-        private bool _ifeoExpanded;
+        private bool _uninstallDone;
         private int _uninstallExitCode;
+        private bool _lastApplyReplaceChecked = true;
+        private bool _lastApplyProtocolOnly;
+        private SetupScenario _effectiveScenario;
+        private string _qaConflictOverride = string.Empty;
 
         private Font _stepFontActive;
         private Font _stepFontDone;
@@ -68,100 +88,106 @@ namespace EdgeRedirectorSetup
         private Button _btnBack;
         private Button _btnNext;
         private Button _btnCancel;
+        private Button _btnFooterUninstall;
         private Timer _pollTimer;
 
-        // Page panels
-        private Panel _pageWelcome;
-        private Panel _pageBrowser;
-        private Panel _pageSummary;
-        private Panel _pageInstall;
+        // Pages
+        private Panel _pageSmart;
+        private Panel _pageApply;
         private Panel _pageFinish;
         private Panel _pageMaintenance;
         private Panel _pageUninstall;
 
-        // Welcome controls
-        private Label _lblW1Heading;
-        private Label _lblW1Body;
-        private Label _lblW1CardTitle;
-        private Label _lblW1RowBrowserKey;
-        private Label _lblW1RowBrowserVal;
-        private Label _lblW1RowEdgeKey;
-        private Label _lblW1RowEdgeVal;
-        private Label _lblW1RowLinkKey;
-        private Label _lblW1RowLinkVal;
-        private Label _lblW1RowConflictKey;
-        private Label _lblW1RowConflictVal;
-        private Label _lblW1Footer;
+        // Page 1: SmartSetup controls
+        private Label _lblS1Heading;
+        private Label _lblS1Sub;
+        private Panel _pnlStatusBanner;
+        private Label _lblBannerTitle;
+        private Label _lblBannerBody;
 
-        // Browser select controls
-        private Label _lblW2Heading;
-        private Label _lblW2Body;
-        private RadioButton _rbAuto;
-        private Label _lblW2AutoDesc;
-        private RadioButton _rbCustom;
+        private Panel _pnlBrowserCard;
+        private Label _lblBrowserTitle;
         private ComboBox _cbBrowsers;
         private Button _btnBrowse;
+        private Label _lblBrowserTip;
+        private Button _btnTipDefaultApps;
+
+        private Panel _pnlActionCard;
+        private Label _lblActionTitle;
+        private Label _lblActionBody;
+        private CheckBox _chkReplaceConflict;
+        private Label _lblConflictUncheckedNote;
+        private FlowLayoutPanel _pnlLockoutBtns;
+        private Button _btnLockoutWinget;
+        private Button _btnLockoutDownload;
+        private Button _btnLockoutRecheck;
+        private Button _btnLockoutBg;
+        private FlowLayoutPanel _pnlNoBrowserBtns;
+        private Button _btnNoBrowserChrome;
+        private Button _btnNoBrowserBrowse;
+        private Button _btnNoBrowserRecheck;
+
+        private Button _btnOptsToggle;
+        private Panel _pnlOpts;
         private CheckBox _chkHolo;
-        private Panel _holoPanel;
-        private Button _btnHoloToggle;
-        private Label _lblBrowserHint;
+        private CheckBox _chkProtocolOnly;
 
-        // Summary controls
-        private Label _lblW3Heading;
-        private Label _lblW3ChangeTitle;
-        private Label _lblW3Change1;
-        private Label _lblW3Change2;
-        private Label _lblSummaryBrowser;
-        private Label _lblSummaryHolo;
-        private Label _lblW3SafeTitle;
-        private Label _lblW3SafeBody;
-        private Label _lblW3Footer;
+        // Page 2: AutoApply controls
+        private Label _lblA2Heading;
+        private ProgressBar _pbApply;
+        private TextBox _txtApplyLog;
+        private Panel _pnlUacRetryCard;
+        private Label _lblUacTitle;
+        private Label _lblUacBody;
+        private Button _btnUacRetry;
+        private Button _btnUacManual;
 
-        // Install controls
-        private Label _lblW4Heading;
-        private ProgressBar _pbInstall;
-        private TextBox _txtInstallLog;
-        private Panel _pnlAutoSuccess;
-        private Label _lblOkTitle;
-        private Label _lblAutoSuccessText;
-        private Panel _pnlManualGuide;
+        private Panel _pnlWingetFailCard;
+        private Label _lblWingetFailTitle;
+        private Label _lblWingetFailBody;
+        private Button _btnWingetDownload;
+        private Button _btnWingetRecheck;
+        private Button _btnWingetBg;
+
+        private Panel _pnlManualGuideCard;
         private Label _lblManualTitle;
         private Label _lblManualSub;
-        private Label _lblManualStatus;
         private Button _btnOpenDefaultApps;
+        private Label _lblManualStatus;
         private Label _lblStep1;
         private Button _btnCopyAppName;
         private Label _lblStep2;
         private Label _lblStep3;
         private Label _lblManualHint;
-        private Panel _pnlAdvancedIfeo;
-        private Button _btnIfeoToggle;
-        private Panel _pnlIfeoBody;
-        private Label _lblIfeoDesc;
-        private Button _btnApplyIfeo;
-        private Panel _pnlLockoutCard;
-        private Label _lblLockoutTitle;
-        private Label _lblLockoutBody;
-        private Button _btnDownloadEdge;
-        private Button _btnBgSettings;
+        private Button _btnManualIfeo;
 
-        // Finish controls
-        private Label _lblW5Heading;
-        private Label _lblFinishStatus;
-        private Label _lblW5TestTitle;
-        private Label _lblTestExpect;
+        // Page 3: Finish controls
+        private Label _lblF3Heading;
+        private Panel _pnlFinishBanner;
+        private Label _lblFinishBannerTitle;
+        private Label _lblFinishBannerBody;
+        private Panel _pnlTestCard;
+        private Label _lblTestTitle;
         private Button _btnRunTest;
-        private Label _lblW5RemoveTitle;
-        private Label _lblW5RemovePath;
-        private Label _lblW5Footer;
+        private Label _lblTestExpect;
+        private Panel _pnlEdgeTipCard;
+        private Label _lblEdgeTipText;
+        private Button _btnEdgeTipDefaultApps;
+        private Panel _pnlRemoveCard;
+        private Label _lblRemoveTitle;
+        private Label _lblRemovePath;
 
-        // Maintenance & uninstall controls
+        // Page 4: Maintenance controls
         private Label _lblMaintHeading;
-        private Label _lblMaintSub;
+        private Panel _pnlMaintStatus;
+        private Label _lblMaintStatusText;
+        private Button _btnMaintTest;
         private Button _btnMaintRepair;
         private Label _lblMaintRepairDesc;
         private Button _btnMaintRemove;
         private Label _lblMaintRemoveDesc;
+
+        // Page 5: UninstallProgress controls
         private Label _lblUninstallTitle;
         private ProgressBar _pbUninstall;
         private TextBox _txtUninstallLog;
@@ -173,10 +199,12 @@ namespace EdgeRedirectorSetup
             _config = ConfigStore.LoadReadOnly();
             _config.Language = Strings.CurrentLanguage;
             _browsers = BrowserResolver.EnumerateInstalledBrowsers();
+            _wingetPath = SetupEngine.FindWingetExePath();
+            _effectiveScenario = _diag.Scenario;
 
             SuspendLayout();
 
-            Font = new Font("Malgun Gothic", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
+            Font = new Font("Malgun Gothic", 9.4f, FontStyle.Regular, GraphicsUnit.Point);
             BackColor = Color.White;
             ForeColor = TextPrimary;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -190,7 +218,7 @@ namespace EdgeRedirectorSetup
             InitializeChrome();
             BuildAllPages();
 
-            // Set AutoScaleMode & ClientSize AFTER all controls are added so WinForms scales every control uniformly at 125%/150% DPI.
+            // Set AutoScaleMode & ClientSize AFTER all controls are added so WinForms scales uniformly at 125%/150% DPI.
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(820, 580);
@@ -202,6 +230,10 @@ namespace EdgeRedirectorSetup
             _pollTimer.Interval = 1500;
             _pollTimer.Tick += OnPollAssociation;
 
+            PopulateBrowserDropdown(true);
+            _chkHolo.Checked = _config.HandleHolographic;
+            _chkReplaceConflict.Checked = true;
+            _chkProtocolOnly.Checked = false;
             ApplyLanguage();
 
             if (_forceUninstallMode)
@@ -220,13 +252,13 @@ namespace EdgeRedirectorSetup
                     Load += delegate { Close(); };
                 }
             }
-            else if (_diag.IsInstalled)
+            else if (_diag.IsInstalled && _diag.ProtocolRedirectActive)
             {
                 ShowPage(WizardPage.Maintenance);
             }
             else
             {
-                ShowPage(WizardPage.Welcome);
+                ShowPage(WizardPage.SmartSetup);
             }
         }
 
@@ -234,7 +266,6 @@ namespace EdgeRedirectorSetup
         {
             Text = Strings.F("win.title", RegistryManager.Version);
 
-            // Left sidebar
             _sidebar = new Panel();
             _sidebar.Size = new Size(216, 518);
             _sidebar.Dock = DockStyle.Left;
@@ -251,7 +282,6 @@ namespace EdgeRedirectorSetup
             }
             catch
             {
-                // Non-fatal: continue without custom icon if extraction fails.
             }
 
             _pbBrandIcon = new PictureBox();
@@ -264,22 +294,20 @@ namespace EdgeRedirectorSetup
             }
             _sidebar.Controls.Add(_pbBrandIcon);
 
-            Label brand = MakeLabel("EdgeRedirector", 53, 19, 148, 28, TextPrimary);
+            Label brand = MakeLabel("EdgeRedirector", 53, 19, 148, 28, AccentBlue);
             brand.Font = new Font("Malgun Gothic", 12.2f, FontStyle.Bold, GraphicsUnit.Point);
-            brand.ForeColor = AccentBlue;
             brand.TextAlign = ContentAlignment.MiddleLeft;
             _sidebar.Controls.Add(brand);
 
             _lblSubBrand = MakeLabel("", 18, 52, 180, 40, TextMuted);
-            _lblSubBrand.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblSubBrand.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
             _sidebar.Controls.Add(_lblSubBrand);
 
-            Panel sep = new Panel();
-            sep.BackColor = BorderGray;
-            sep.Bounds = new Rectangle(18, 96, 180, 1);
-            _sidebar.Controls.Add(sep);
+            Panel sep1 = new Panel();
+            sep1.BackColor = BorderGray;
+            sep1.Bounds = new Rectangle(18, 96, 180, 1);
+            _sidebar.Controls.Add(sep1);
 
-            // Language switcher (English default, Korean selectable)
             _lblLangTitle = MakeLabel("", 18, 108, 180, 20, TextMuted);
             _lblLangTitle.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Bold, GraphicsUnit.Point);
             _sidebar.Controls.Add(_lblLangTitle);
@@ -301,23 +329,22 @@ namespace EdgeRedirectorSetup
             sep2.Bounds = new Rectangle(18, 168, 180, 1);
             _sidebar.Controls.Add(sep2);
 
-            _stepLabels = new Label[5];
+            _stepLabels = new Label[3];
             for (int i = 0; i < _stepLabels.Length; i++)
             {
-                Label lbl = MakeLabel("", 18, 184 + (i * 38), 182, 28, TextMuted);
+                Label lbl = MakeLabel("", 18, 186 + (i * 40), 182, 28, TextMuted);
                 lbl.TextAlign = ContentAlignment.MiddleLeft;
                 _stepLabels[i] = lbl;
                 _sidebar.Controls.Add(lbl);
             }
 
-            _lblSidebarNote = MakeLabel("", 0, 0, 216, 72, TextMuted);
+            _lblSidebarNote = MakeLabel("", 0, 0, 216, 80, TextMuted);
             _lblSidebarNote.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
             _lblSidebarNote.Dock = DockStyle.Bottom;
             _lblSidebarNote.Padding = new Padding(18, 0, 14, 18);
             _lblSidebarNote.TextAlign = ContentAlignment.BottomLeft;
             _sidebar.Controls.Add(_lblSidebarNote);
 
-            // Bottom footer bar (spans FULL form width because it is added LAST to Controls!)
             _footer = new Panel();
             _footer.Size = new Size(820, 62);
             _footer.Dock = DockStyle.Bottom;
@@ -338,33 +365,36 @@ namespace EdgeRedirectorSetup
             _footerButtons.Padding = new Padding(0, 13, 20, 13);
             _footerButtons.BackColor = Color.Transparent;
 
-            _btnCancel = MakeButton("", 0, 0, 100, 34, false);
+            _btnCancel = MakeButton("", 0, 0, 96, 34, false);
             _btnCancel.Margin = new Padding(10, 0, 0, 0);
             _btnCancel.Click += delegate { Close(); };
 
-            _btnNext = MakeButton("", 0, 0, 124, 34, true);
+            _btnNext = MakeButton("", 0, 0, 174, 34, true);
             _btnNext.Margin = new Padding(10, 0, 0, 0);
             _btnNext.Click += OnNextClick;
 
-            _btnBack = MakeButton("", 0, 0, 100, 34, false);
+            _btnBack = MakeButton("", 0, 0, 96, 34, false);
             _btnBack.Margin = new Padding(10, 0, 0, 0);
             _btnBack.Click += OnBackClick;
 
-            // RTL order renders visually as: [Back] [Next] [Cancel]
+            _btnFooterUninstall = MakeButton("", 0, 0, 96, 34, false);
+            _btnFooterUninstall.Margin = new Padding(10, 0, 0, 0);
+            _btnFooterUninstall.Click += OnRemoveClick;
+
+            // RTL order renders visually left-to-right: [Uninstall] [Back] [1-Click Auto Setup] [Cancel]
             _footerButtons.Controls.Add(_btnCancel);
             _footerButtons.Controls.Add(_btnNext);
             _footerButtons.Controls.Add(_btnBack);
+            _footerButtons.Controls.Add(_btnFooterUninstall);
             _footer.Controls.Add(_footerButtons);
 
-            // Right content host
             _contentHost = new Panel();
             _contentHost.Size = new Size(604, 518);
             _contentHost.Dock = DockStyle.Fill;
             _contentHost.BackColor = Color.White;
             _contentHost.AutoScroll = true;
 
-            // CRITICAL WinForms dock order (reverse priority): Fill -> Left -> Bottom.
-            // This ensures _footer spans the FULL 820px width beneath both _sidebar and _contentHost.
+            // Reverse priority dock order: Fill -> Left -> Bottom so footer spans full 820px width.
             Controls.Add(_contentHost);
             Controls.Add(_sidebar);
             Controls.Add(_footer);
@@ -384,11 +414,7 @@ namespace EdgeRedirectorSetup
 
             FormClosed += delegate
             {
-                if (_pollTimer != null)
-                {
-                    _pollTimer.Dispose();
-                    _pollTimer = null;
-                }
+                if (_pollTimer != null) { _pollTimer.Dispose(); _pollTimer = null; }
                 if (_stepFontActive != null) { _stepFontActive.Dispose(); _stepFontActive = null; }
                 if (_stepFontDone != null) { _stepFontDone.Dispose(); _stepFontDone = null; }
                 if (_stepFontPending != null) { _stepFontPending.Dispose(); _stepFontPending = null; }
@@ -403,314 +429,314 @@ namespace EdgeRedirectorSetup
 
         private void BuildAllPages()
         {
-            _pageWelcome = BuildWelcomePage();
-            _pageBrowser = BuildBrowserPage();
-            _pageSummary = BuildSummaryPage();
-            _pageInstall = BuildInstallPage();
+            _pageSmart = BuildSmartSetupPage();
+            _pageApply = BuildAutoApplyPage();
             _pageFinish = BuildFinishPage();
             _pageMaintenance = BuildMaintenancePage();
             _pageUninstall = BuildUninstallPage();
 
             Panel[] pages = new Panel[]
             {
-                _pageWelcome, _pageBrowser, _pageSummary, _pageInstall,
-                _pageFinish, _pageMaintenance, _pageUninstall
+                _pageSmart, _pageApply, _pageFinish, _pageMaintenance, _pageUninstall
             };
             for (int i = 0; i < pages.Length; i++)
             {
-                pages[i].Bounds = new Rectangle(0, 0, 604, 518);
                 pages[i].Dock = DockStyle.Fill;
+                pages[i].BackColor = Color.White;
                 pages[i].Visible = false;
                 _contentHost.Controls.Add(pages[i]);
             }
         }
 
-        private Panel BuildWelcomePage()
+        private Panel BuildSmartSetupPage()
         {
             Panel p = new Panel();
-            p.Size = new Size(604, 518);
 
-            _lblW1Heading = AddHeading(p, "", 28, 24, 548);
-            _lblW1Body = AddBody(p, "", 28, 60, 548, 76, TextPrimary);
+            _lblS1Heading = MakeLabel("", 30, 16, 542, 30, TextPrimary);
+            _lblS1Heading.Font = new Font("Malgun Gothic", 14.5f, FontStyle.Bold, GraphicsUnit.Point);
+            p.Controls.Add(_lblS1Heading);
 
-            Panel box = MakeCard(28, 146, 548, 248, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblS1Sub = MakeLabel("", 30, 48, 542, 20, TextMuted);
+            _lblS1Sub.Font = new Font("Malgun Gothic", 8.9f, FontStyle.Regular, GraphicsUnit.Point);
+            p.Controls.Add(_lblS1Sub);
 
-            _lblW1CardTitle = MakeLabel("", 18, 14, 512, 26, TextPrimary);
-            _lblW1CardTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            box.Controls.Add(_lblW1CardTitle);
+            // 1. Color-coded Scenario Status Banner
+            _pnlStatusBanner = MakeCard(30, 76, 542, 74, InfoBg, InfoBorder);
+            _lblBannerTitle = MakeLabel("", 16, 10, 510, 22, AccentBlue);
+            _lblBannerTitle.Font = new Font("Malgun Gothic", 9.7f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblBannerBody = MakeLabel("", 16, 33, 510, 34, TextPrimary);
+            _lblBannerBody.Font = new Font("Malgun Gothic", 8.6f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlStatusBanner.Controls.Add(_lblBannerTitle);
+            _pnlStatusBanner.Controls.Add(_lblBannerBody);
+            p.Controls.Add(_pnlStatusBanner);
 
-            AddStatusRow(box, 52, out _lblW1RowBrowserKey, out _lblW1RowBrowserVal);
-            AddStatusRow(box, 98, out _lblW1RowEdgeKey, out _lblW1RowEdgeVal);
-            AddStatusRow(box, 144, out _lblW1RowLinkKey, out _lblW1RowLinkVal);
-            AddStatusRow(box, 190, out _lblW1RowConflictKey, out _lblW1RowConflictVal);
-
-            p.Controls.Add(box);
-            _lblW1Footer = AddBody(p, "", 28, 412, 548, 52, TextMuted);
-            return p;
-        }
-
-        private Panel BuildBrowserPage()
-        {
-            Panel p = new Panel();
-            p.Size = new Size(604, 518);
-
-            _lblW2Heading = AddHeading(p, "", 28, 24, 548);
-            _lblW2Body = AddBody(p, "", 28, 60, 548, 38, TextPrimary);
-
-            _rbAuto = new RadioButton();
-            _rbAuto.UseMnemonic = false;
-            _rbAuto.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _rbAuto.Bounds = new Rectangle(30, 112, 542, 28);
-            _rbAuto.Checked = !string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase);
-            _rbAuto.CheckedChanged += OnBrowserModeChanged;
-            p.Controls.Add(_rbAuto);
-
-            _lblW2AutoDesc = AddBody(p, "", 54, 144, 522, 56, TextMuted);
-
-            _rbCustom = new RadioButton();
-            _rbCustom.UseMnemonic = false;
-            _rbCustom.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _rbCustom.Bounds = new Rectangle(30, 206, 542, 28);
-            _rbCustom.Checked = string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase);
-            _rbCustom.CheckedChanged += OnBrowserModeChanged;
-            p.Controls.Add(_rbCustom);
+            // 2. Inline Target Browser Card
+            _pnlBrowserCard = MakeCard(30, 160, 542, 96, CardNeutralBg, BorderGray);
+            _lblBrowserTitle = MakeLabel("", 16, 9, 510, 20, TextPrimary);
+            _lblBrowserTitle.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
+            _pnlBrowserCard.Controls.Add(_lblBrowserTitle);
 
             _cbBrowsers = new ComboBox();
             _cbBrowsers.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cbBrowsers.Bounds = new Rectangle(54, 240, 400, 28);
-            for (int i = 0; i < _browsers.Count; i++)
-            {
-                _cbBrowsers.Items.Add(_browsers[i]);
-            }
-            if (!string.IsNullOrEmpty(_config.CustomBrowserPath))
-            {
-                SelectOrAddBrowserInCombo(_config.CustomBrowserPath);
-            }
-            else if (_cbBrowsers.Items.Count > 0)
-            {
-                _cbBrowsers.SelectedIndex = 0;
-            }
-            p.Controls.Add(_cbBrowsers);
+            _cbBrowsers.Font = new Font("Malgun Gothic", 9.1f, FontStyle.Regular, GraphicsUnit.Point);
+            _cbBrowsers.Bounds = new Rectangle(16, 33, 396, 26);
+            _cbBrowsers.SelectedIndexChanged += OnBrowserSelectionChanged;
+            _pnlBrowserCard.Controls.Add(_cbBrowsers);
 
-            _btnBrowse = MakeButton("", 464, 238, 110, 30, false);
-            _btnBrowse.Click += OnBrowseBrowser;
-            p.Controls.Add(_btnBrowse);
+            _btnBrowse = MakeButton("", 422, 31, 104, 30, false);
+            _btnBrowse.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnBrowse.Click += OnBrowseBrowserClick;
+            _pnlBrowserCard.Controls.Add(_btnBrowse);
 
-            _lblBrowserHint = MakeLabel("", 54, 278, 520, 48, WarnText);
-            _lblBrowserHint.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            p.Controls.Add(_lblBrowserHint);
+            _lblBrowserTip = MakeLabel("", 16, 65, 376, 24, TextMuted);
+            _lblBrowserTip.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblBrowserTip.TextAlign = ContentAlignment.MiddleLeft;
+            _pnlBrowserCard.Controls.Add(_lblBrowserTip);
 
-            _btnHoloToggle = new Button();
-            _btnHoloToggle.UseMnemonic = false;
-            _btnHoloToggle.FlatStyle = FlatStyle.Flat;
-            _btnHoloToggle.FlatAppearance.BorderSize = 0;
-            _btnHoloToggle.ForeColor = TextMuted;
-            _btnHoloToggle.TextAlign = ContentAlignment.MiddleLeft;
-            _btnHoloToggle.Bounds = new Rectangle(28, 336, 520, 26);
-            _btnHoloToggle.Cursor = Cursors.Hand;
-            _btnHoloToggle.Click += delegate
+            _btnTipDefaultApps = MakeButton("", 398, 63, 128, 25, false);
+            _btnTipDefaultApps.Font = new Font("Malgun Gothic", 8.0f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnTipDefaultApps.Click += OnOpenDefaultAppsClick;
+            _btnTipDefaultApps.Visible = false;
+            _pnlBrowserCard.Controls.Add(_btnTipDefaultApps);
+
+            p.Controls.Add(_pnlBrowserCard);
+
+            // 3. Dynamic Scenario Auto-Action Card
+            _pnlActionCard = MakeCard(30, 266, 542, 146, Color.White, BorderGray);
+            _lblActionTitle = MakeLabel("", 16, 10, 510, 22, TextPrimary);
+            _lblActionTitle.Font = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
+            _pnlActionCard.Controls.Add(_lblActionTitle);
+
+            _lblActionBody = MakeLabel("", 16, 34, 510, 62, TextMuted);
+            _lblActionBody.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlActionCard.Controls.Add(_lblActionBody);
+
+            // Conflict consent checkbox (only in ConflictReplaceOneClick)
+            _chkReplaceConflict = new CheckBox();
+            _chkReplaceConflict.Bounds = new Rectangle(16, 86, 510, 26);
+            _chkReplaceConflict.UseMnemonic = false;
+            _chkReplaceConflict.Font = new Font("Malgun Gothic", 9.0f, FontStyle.Bold, GraphicsUnit.Point);
+            _chkReplaceConflict.ForeColor = TextPrimary;
+            _chkReplaceConflict.CheckedChanged += delegate { UpdateSmartActionVisuals(); };
+            _chkReplaceConflict.Visible = false;
+            _pnlActionCard.Controls.Add(_chkReplaceConflict);
+
+            _lblConflictUncheckedNote = MakeLabel("", 36, 113, 490, 24, WarnText);
+            _lblConflictUncheckedNote.Font = new Font("Malgun Gothic", 8.1f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblConflictUncheckedNote.Visible = false;
+            _pnlActionCard.Controls.Add(_lblConflictUncheckedNote);
+
+            // EdgeRemovedLockout recovery buttons
+            _pnlLockoutBtns = new FlowLayoutPanel();
+            _pnlLockoutBtns.Bounds = new Rectangle(14, 98, 514, 38);
+            _pnlLockoutBtns.WrapContents = false;
+            _pnlLockoutBtns.FlowDirection = FlowDirection.LeftToRight;
+            _pnlLockoutBtns.BackColor = Color.Transparent;
+            _pnlLockoutBtns.Visible = false;
+
+            _btnLockoutWinget = MakeButton("", 0, 0, 180, 32, true);
+            _btnLockoutWinget.Font = new Font("Malgun Gothic", 8.3f, FontStyle.Bold, GraphicsUnit.Point);
+            _btnLockoutWinget.Margin = new Padding(0, 0, 6, 0);
+            _btnLockoutWinget.Click += OnLockoutWingetClick;
+
+            _btnLockoutDownload = MakeButton("", 0, 0, 116, 32, false);
+            _btnLockoutDownload.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnLockoutDownload.Margin = new Padding(0, 0, 6, 0);
+            _btnLockoutDownload.Click += OnDownloadEdgeClick;
+
+            _btnLockoutRecheck = MakeButton("", 0, 0, 82, 32, false);
+            _btnLockoutRecheck.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnLockoutRecheck.Margin = new Padding(0, 0, 6, 0);
+            _btnLockoutRecheck.Click += OnRecheckClick;
+
+            _btnLockoutBg = MakeButton("", 0, 0, 116, 32, false);
+            _btnLockoutBg.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnLockoutBg.Margin = new Padding(0, 0, 0, 0);
+            _btnLockoutBg.Click += OnOpenBackgroundSettingsClick;
+
+            _pnlLockoutBtns.Controls.Add(_btnLockoutWinget);
+            _pnlLockoutBtns.Controls.Add(_btnLockoutDownload);
+            _pnlLockoutBtns.Controls.Add(_btnLockoutRecheck);
+            _pnlLockoutBtns.Controls.Add(_btnLockoutBg);
+            _pnlActionCard.Controls.Add(_pnlLockoutBtns);
+
+            // NoOtherBrowserInstalled recovery buttons
+            _pnlNoBrowserBtns = new FlowLayoutPanel();
+            _pnlNoBrowserBtns.Bounds = new Rectangle(14, 98, 514, 38);
+            _pnlNoBrowserBtns.WrapContents = false;
+            _pnlNoBrowserBtns.FlowDirection = FlowDirection.LeftToRight;
+            _pnlNoBrowserBtns.BackColor = Color.Transparent;
+            _pnlNoBrowserBtns.Visible = false;
+
+            _btnNoBrowserChrome = MakeButton("", 0, 0, 190, 32, true);
+            _btnNoBrowserChrome.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Bold, GraphicsUnit.Point);
+            _btnNoBrowserChrome.Margin = new Padding(0, 0, 8, 0);
+            _btnNoBrowserChrome.Click += OnDownloadChromeClick;
+
+            _btnNoBrowserBrowse = MakeButton("", 0, 0, 114, 32, false);
+            _btnNoBrowserBrowse.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnNoBrowserBrowse.Margin = new Padding(0, 0, 8, 0);
+            _btnNoBrowserBrowse.Click += OnBrowseBrowserClick;
+
+            _btnNoBrowserRecheck = MakeButton("", 0, 0, 92, 32, false);
+            _btnNoBrowserRecheck.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnNoBrowserRecheck.Margin = new Padding(0, 0, 0, 0);
+            _btnNoBrowserRecheck.Click += OnRecheckClick;
+
+            _pnlNoBrowserBtns.Controls.Add(_btnNoBrowserChrome);
+            _pnlNoBrowserBtns.Controls.Add(_btnNoBrowserBrowse);
+            _pnlNoBrowserBtns.Controls.Add(_btnNoBrowserRecheck);
+            _pnlActionCard.Controls.Add(_pnlNoBrowserBtns);
+
+            p.Controls.Add(_pnlActionCard);
+
+            // 4. Collapsible Options toggle & panel
+            _btnOptsToggle = new Button();
+            _btnOptsToggle.Bounds = new Rectangle(26, 420, 180, 24);
+            _btnOptsToggle.FlatStyle = FlatStyle.Flat;
+            _btnOptsToggle.FlatAppearance.BorderSize = 0;
+            _btnOptsToggle.BackColor = Color.White;
+            _btnOptsToggle.ForeColor = TextMuted;
+            _btnOptsToggle.TextAlign = ContentAlignment.MiddleLeft;
+            _btnOptsToggle.UseMnemonic = false;
+            _btnOptsToggle.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Bold, GraphicsUnit.Point);
+            _btnOptsToggle.Cursor = Cursors.Hand;
+            _btnOptsToggle.Click += delegate
             {
-                _holoExpanded = !_holoExpanded;
-                _holoPanel.Visible = _holoExpanded;
-                UpdateHoloToggleText();
+                _optsExpanded = !_optsExpanded;
+                _pnlOpts.Visible = _optsExpanded;
+                UpdateOptsToggleText();
             };
-            p.Controls.Add(_btnHoloToggle);
+            p.Controls.Add(_btnOptsToggle);
 
-            _holoPanel = MakeCard(30, 368, 544, 62, Color.FromArgb(248, 250, 253), BorderGray);
-            _holoPanel.Visible = false;
+            _pnlOpts = MakeCard(30, 446, 542, 60, CardNeutralBg, BorderGray);
+            _pnlOpts.Visible = false;
+
             _chkHolo = new CheckBox();
+            _chkHolo.Bounds = new Rectangle(14, 6, 514, 24);
             _chkHolo.UseMnemonic = false;
-            _chkHolo.Checked = _config.HandleHolographic;
-            _chkHolo.Bounds = new Rectangle(16, 18, 512, 26);
-            _holoPanel.Controls.Add(_chkHolo);
-            p.Controls.Add(_holoPanel);
+            _chkHolo.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlOpts.Controls.Add(_chkHolo);
 
-            OnBrowserModeChanged(this, EventArgs.Empty);
+            _chkProtocolOnly = new CheckBox();
+            _chkProtocolOnly.Bounds = new Rectangle(14, 30, 514, 24);
+            _chkProtocolOnly.UseMnemonic = false;
+            _chkProtocolOnly.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
+            _chkProtocolOnly.CheckedChanged += delegate { UpdateSmartScenarioUi(); };
+            _pnlOpts.Controls.Add(_chkProtocolOnly);
+
+            p.Controls.Add(_pnlOpts);
             return p;
         }
 
-        private Panel BuildSummaryPage()
+        private Panel BuildAutoApplyPage()
         {
             Panel p = new Panel();
-            p.Size = new Size(604, 518);
 
-            _lblW3Heading = AddHeading(p, "", 28, 24, 548);
+            _lblA2Heading = MakeLabel("", 30, 20, 542, 32, TextPrimary);
+            _lblA2Heading.Font = new Font("Malgun Gothic", 14.5f, FontStyle.Bold, GraphicsUnit.Point);
+            p.Controls.Add(_lblA2Heading);
 
-            Panel changeCard = MakeCard(28, 68, 548, 178, Color.FromArgb(248, 250, 253), BorderGray);
-            _lblW3ChangeTitle = MakeLabel("", 18, 14, 512, 26, TextPrimary);
-            _lblW3ChangeTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            changeCard.Controls.Add(_lblW3ChangeTitle);
+            _pbApply = new ProgressBar();
+            _pbApply.Bounds = new Rectangle(30, 60, 542, 18);
+            _pbApply.Style = ProgressBarStyle.Continuous;
+            _pbApply.Maximum = 100;
+            p.Controls.Add(_pbApply);
 
-            _lblW3Change1 = MakeLabel("", 22, 48, 506, 24, TextPrimary);
-            changeCard.Controls.Add(_lblW3Change1);
+            _txtApplyLog = new TextBox();
+            _txtApplyLog.Bounds = new Rectangle(30, 88, 542, 98);
+            _txtApplyLog.Multiline = true;
+            _txtApplyLog.ReadOnly = true;
+            _txtApplyLog.ScrollBars = ScrollBars.Vertical;
+            _txtApplyLog.BackColor = Color.FromArgb(248, 249, 251);
+            _txtApplyLog.BorderStyle = BorderStyle.FixedSingle;
+            _txtApplyLog.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            p.Controls.Add(_txtApplyLog);
 
-            _lblW3Change2 = MakeLabel("", 22, 76, 506, 24, TextPrimary);
-            changeCard.Controls.Add(_lblW3Change2);
+            // UAC Canceled Retry card
+            _pnlUacRetryCard = MakeCard(30, 202, 542, 168, WarnBg, WarnBorder);
+            _pnlUacRetryCard.Visible = false;
+            _lblUacTitle = MakeLabel("", 18, 16, 506, 26, WarnText);
+            _lblUacTitle.Font = new Font("Malgun Gothic", 10.6f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblUacBody = MakeLabel("", 18, 46, 506, 62, TextPrimary);
+            _lblUacBody.Font = new Font("Malgun Gothic", 9.0f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnUacRetry = MakeButton("", 18, 118, 196, 34, true);
+            _btnUacRetry.Click += OnUacRetryClick;
+            _btnUacManual = MakeButton("", 226, 118, 250, 34, false);
+            _btnUacManual.Click += OnShowManualGuideClick;
+            _pnlUacRetryCard.Controls.Add(_lblUacTitle);
+            _pnlUacRetryCard.Controls.Add(_lblUacBody);
+            _pnlUacRetryCard.Controls.Add(_btnUacRetry);
+            _pnlUacRetryCard.Controls.Add(_btnUacManual);
+            p.Controls.Add(_pnlUacRetryCard);
 
-            _lblSummaryBrowser = MakeLabel("", 22, 110, 506, 24, AccentBlue);
-            _lblSummaryBrowser.Font = new Font("Malgun Gothic", 9.3f, FontStyle.Bold, GraphicsUnit.Point);
-            changeCard.Controls.Add(_lblSummaryBrowser);
+            // Winget fail card
+            _pnlWingetFailCard = MakeCard(30, 202, 542, 168, WarnBg, WarnBorder);
+            _pnlWingetFailCard.Visible = false;
+            _lblWingetFailTitle = MakeLabel("", 18, 16, 506, 26, WarnText);
+            _lblWingetFailTitle.Font = new Font("Malgun Gothic", 10.6f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblWingetFailBody = MakeLabel("", 18, 48, 506, 56, TextPrimary);
+            _lblWingetFailBody.Font = new Font("Malgun Gothic", 9.0f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnWingetDownload = MakeButton("", 18, 116, 174, 34, true);
+            _btnWingetDownload.Click += OnDownloadEdgeClick;
+            _btnWingetRecheck = MakeButton("", 202, 116, 116, 34, false);
+            _btnWingetRecheck.Click += OnWingetRecheckClick;
+            _btnWingetBg = MakeButton("", 328, 116, 154, 34, false);
+            _btnWingetBg.Click += OnOpenBackgroundSettingsClick;
+            _pnlWingetFailCard.Controls.Add(_lblWingetFailTitle);
+            _pnlWingetFailCard.Controls.Add(_lblWingetFailBody);
+            _pnlWingetFailCard.Controls.Add(_btnWingetDownload);
+            _pnlWingetFailCard.Controls.Add(_btnWingetRecheck);
+            _pnlWingetFailCard.Controls.Add(_btnWingetBg);
+            p.Controls.Add(_pnlWingetFailCard);
 
-            _lblSummaryHolo = MakeLabel("", 22, 140, 506, 22, TextMuted);
-            _lblSummaryHolo.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            changeCard.Controls.Add(_lblSummaryHolo);
+            // Manual Default Apps fallback card
+            _pnlManualGuideCard = MakeCard(30, 202, 542, 290, WarnBg, WarnBorder);
+            _pnlManualGuideCard.Visible = false;
 
-            p.Controls.Add(changeCard);
+            _lblManualTitle = MakeLabel("", 18, 14, 506, 24, WarnText);
+            _lblManualTitle.Font = new Font("Malgun Gothic", 10.3f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblManualSub = MakeLabel("", 18, 40, 506, 22, TextPrimary);
+            _lblManualSub.Font = new Font("Malgun Gothic", 8.9f, FontStyle.Regular, GraphicsUnit.Point);
 
-            Panel safeCard = MakeCard(28, 266, 548, 134, SuccessBg, SuccessBorder);
-            _lblW3SafeTitle = MakeLabel("", 18, 14, 512, 26, Color.FromArgb(24, 96, 48));
-            _lblW3SafeTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
-            safeCard.Controls.Add(_lblW3SafeTitle);
+            _btnOpenDefaultApps = MakeButton("", 18, 68, 228, 34, true);
+            _btnOpenDefaultApps.Click += OnOpenDefaultAppsClick;
 
-            _lblW3SafeBody = MakeLabel("", 18, 44, 512, 82, Color.FromArgb(30, 66, 40));
-            safeCard.Controls.Add(_lblW3SafeBody);
-            p.Controls.Add(safeCard);
-
-            _lblW3Footer = AddBody(p, "", 28, 418, 548, 32, TextMuted);
-            return p;
-        }
-
-        private Panel BuildInstallPage()
-        {
-            Panel p = new Panel();
-            p.Size = new Size(604, 518);
-
-            _lblW4Heading = AddHeading(p, "", 28, 20, 548);
-
-            _pbInstall = new ProgressBar();
-            _pbInstall.Bounds = new Rectangle(28, 54, 548, 16);
-            _pbInstall.Minimum = 0;
-            _pbInstall.Maximum = 100;
-            _pbInstall.Value = 0;
-            p.Controls.Add(_pbInstall);
-
-            _txtInstallLog = new TextBox();
-            _txtInstallLog.Multiline = true;
-            _txtInstallLog.ReadOnly = true;
-            _txtInstallLog.ScrollBars = ScrollBars.Vertical;
-            _txtInstallLog.BackColor = Color.FromArgb(248, 250, 253);
-            _txtInstallLog.BorderStyle = BorderStyle.FixedSingle;
-            _txtInstallLog.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            _txtInstallLog.Bounds = new Rectangle(28, 80, 548, 76);
-            p.Controls.Add(_txtInstallLog);
-
-            // Auto-success card
-            _pnlAutoSuccess = MakeCard(28, 170, 548, 144, SuccessBg, SuccessBorder);
-            _pnlAutoSuccess.Visible = false;
-            _lblOkTitle = MakeLabel("", 20, 18, 508, 28, Color.FromArgb(24, 96, 48));
-            _lblOkTitle.Font = new Font("Malgun Gothic", 11f, FontStyle.Bold, GraphicsUnit.Point);
-            _pnlAutoSuccess.Controls.Add(_lblOkTitle);
-
-            _lblAutoSuccessText = MakeLabel("", 20, 54, 508, 72, Color.FromArgb(30, 66, 40));
-            _lblAutoSuccessText.Font = new Font("Malgun Gothic", 9.6f, FontStyle.Regular, GraphicsUnit.Point);
-            _pnlAutoSuccess.Controls.Add(_lblAutoSuccessText);
-            p.Controls.Add(_pnlAutoSuccess);
-
-            // Guided Default Apps fallback card
-            _pnlManualGuide = MakeCard(28, 166, 548, 224, InfoBg, InfoBorder);
-            _pnlManualGuide.Visible = false;
-            _lblManualTitle = MakeLabel("", 18, 12, 512, 24, WarnText);
-            _lblManualTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _pnlManualGuide.Controls.Add(_lblManualTitle);
-
-            _lblManualSub = MakeLabel("", 18, 38, 512, 24, TextPrimary);
-            _lblManualSub.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            _pnlManualGuide.Controls.Add(_lblManualSub);
-
-            _btnOpenDefaultApps = MakeButton("", 18, 66, 246, 34, true);
-            _btnOpenDefaultApps.Click += OnOpenDefaultApps;
-            _pnlManualGuide.Controls.Add(_btnOpenDefaultApps);
-
-            _lblManualStatus = MakeLabel("", 274, 66, 258, 34, TextMuted);
+            _lblManualStatus = MakeLabel("", 258, 72, 266, 28, WarnText);
+            _lblManualStatus.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Bold, GraphicsUnit.Point);
             _lblManualStatus.TextAlign = ContentAlignment.MiddleLeft;
-            _lblManualStatus.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
-            _pnlManualGuide.Controls.Add(_lblManualStatus);
 
-            _lblStep1 = MakeLabel("", 18, 108, 428, 34, TextPrimary);
-            _lblStep1.TextAlign = ContentAlignment.MiddleLeft;
-            _pnlManualGuide.Controls.Add(_lblStep1);
+            _lblStep1 = MakeLabel("", 18, 114, 424, 30, TextPrimary);
+            _lblStep1.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
 
-            _btnCopyAppName = MakeButton("", 452, 111, 78, 28, false);
-            _btnCopyAppName.Click += delegate
-            {
-                try
-                {
-                    Clipboard.SetText("EdgeRedirector");
-                    _copiedClicked = true;
-                    _btnCopyAppName.Text = Strings.T("btn.copied");
-                }
-                catch { }
-            };
-            _pnlManualGuide.Controls.Add(_btnCopyAppName);
+            _btnCopyAppName = MakeButton("", 450, 112, 74, 28, false);
+            _btnCopyAppName.Font = new Font("Malgun Gothic", 8.3f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnCopyAppName.Click += OnCopyAppNameClick;
 
-            _lblStep2 = MakeLabel("", 18, 142, 512, 26, TextPrimary);
-            _pnlManualGuide.Controls.Add(_lblStep2);
+            _lblStep2 = MakeLabel("", 18, 148, 506, 28, TextPrimary);
+            _lblStep2.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
 
-            _lblStep3 = MakeLabel("", 18, 168, 512, 26, TextPrimary);
-            _pnlManualGuide.Controls.Add(_lblStep3);
+            _lblStep3 = MakeLabel("", 18, 178, 506, 28, TextPrimary);
+            _lblStep3.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
 
-            _lblManualHint = MakeLabel("", 18, 196, 512, 22, TextMuted);
-            _lblManualHint.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
-            _pnlManualGuide.Controls.Add(_lblManualHint);
-            p.Controls.Add(_pnlManualGuide);
+            _lblManualHint = MakeLabel("", 18, 212, 506, 22, TextMuted);
+            _lblManualHint.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
 
-            // Optional collapsible advanced IFEO section (shown ONLY when Edge is installed)
-            _pnlAdvancedIfeo = new Panel();
-            _pnlAdvancedIfeo.Bounds = new Rectangle(28, 400, 548, 86);
-            _pnlAdvancedIfeo.Visible = false;
+            _btnManualIfeo = MakeButton("", 18, 242, 266, 34, false);
+            _btnManualIfeo.Font = new Font("Malgun Gothic", 8.6f, FontStyle.Bold, GraphicsUnit.Point);
+            _btnManualIfeo.Click += OnUacRetryClick;
 
-            _btnIfeoToggle = new Button();
-            _btnIfeoToggle.UseMnemonic = false;
-            _btnIfeoToggle.FlatStyle = FlatStyle.Flat;
-            _btnIfeoToggle.FlatAppearance.BorderSize = 0;
-            _btnIfeoToggle.ForeColor = TextMuted;
-            _btnIfeoToggle.TextAlign = ContentAlignment.MiddleLeft;
-            _btnIfeoToggle.Bounds = new Rectangle(0, 0, 480, 26);
-            _btnIfeoToggle.Cursor = Cursors.Hand;
-            _btnIfeoToggle.Click += delegate
-            {
-                _ifeoExpanded = !_ifeoExpanded;
-                _pnlIfeoBody.Visible = _ifeoExpanded;
-                UpdateIfeoToggleText();
-            };
-            _pnlAdvancedIfeo.Controls.Add(_btnIfeoToggle);
-
-            _pnlIfeoBody = new Panel();
-            _pnlIfeoBody.Bounds = new Rectangle(0, 28, 548, 52);
-            _pnlIfeoBody.Visible = false;
-
-            _lblIfeoDesc = MakeLabel("", 4, 6, 362, 42, TextMuted);
-            _lblIfeoDesc.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
-            _pnlIfeoBody.Controls.Add(_lblIfeoDesc);
-
-            _btnApplyIfeo = MakeButton("", 374, 8, 172, 34, false);
-            _btnApplyIfeo.Click += OnApplyIfeoClick;
-            _pnlIfeoBody.Controls.Add(_btnApplyIfeo);
-
-            _pnlAdvancedIfeo.Controls.Add(_pnlIfeoBody);
-            p.Controls.Add(_pnlAdvancedIfeo);
-
-            // Non-EEA Windows 11 Edge-removed lockout card (stops pointless Default Apps loop)
-            _pnlLockoutCard = MakeCard(28, 166, 548, 304, InfoBg, InfoBorder);
-            _pnlLockoutCard.Visible = false;
-
-            _lblLockoutTitle = MakeLabel("", 18, 14, 512, 26, WarnText);
-            _lblLockoutTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
-            _pnlLockoutCard.Controls.Add(_lblLockoutTitle);
-
-            _lblLockoutBody = MakeLabel("", 18, 46, 512, 194, TextPrimary);
-            _lblLockoutBody.Font = new Font("Malgun Gothic", 9.0f, FontStyle.Regular, GraphicsUnit.Point);
-            _pnlLockoutCard.Controls.Add(_lblLockoutBody);
-
-            _btnDownloadEdge = MakeButton("", 18, 250, 224, 36, true);
-            _btnDownloadEdge.Click += OnDownloadEdgeClick;
-            _pnlLockoutCard.Controls.Add(_btnDownloadEdge);
-
-            _btnBgSettings = MakeButton("", 254, 250, 224, 36, false);
-            _btnBgSettings.Click += OnOpenBackgroundSettingsClick;
-            _pnlLockoutCard.Controls.Add(_btnBgSettings);
-
-            p.Controls.Add(_pnlLockoutCard);
+            _pnlManualGuideCard.Controls.Add(_lblManualTitle);
+            _pnlManualGuideCard.Controls.Add(_lblManualSub);
+            _pnlManualGuideCard.Controls.Add(_btnOpenDefaultApps);
+            _pnlManualGuideCard.Controls.Add(_lblManualStatus);
+            _pnlManualGuideCard.Controls.Add(_lblStep1);
+            _pnlManualGuideCard.Controls.Add(_btnCopyAppName);
+            _pnlManualGuideCard.Controls.Add(_lblStep2);
+            _pnlManualGuideCard.Controls.Add(_lblStep3);
+            _pnlManualGuideCard.Controls.Add(_lblManualHint);
+            _pnlManualGuideCard.Controls.Add(_btnManualIfeo);
+            p.Controls.Add(_pnlManualGuideCard);
 
             return p;
         }
@@ -718,81 +744,97 @@ namespace EdgeRedirectorSetup
         private Panel BuildFinishPage()
         {
             Panel p = new Panel();
-            p.Size = new Size(604, 518);
 
-            _lblW5Heading = AddHeading(p, "", 28, 24, 548);
+            _lblF3Heading = MakeLabel("", 30, 22, 542, 34, TextPrimary);
+            _lblF3Heading.Font = new Font("Malgun Gothic", 15f, FontStyle.Bold, GraphicsUnit.Point);
+            p.Controls.Add(_lblF3Heading);
 
-            _lblFinishStatus = MakeLabel("", 28, 62, 548, 48, TextPrimary);
-            _lblFinishStatus.Font = new Font("Malgun Gothic", 9.6f, FontStyle.Regular, GraphicsUnit.Point);
-            p.Controls.Add(_lblFinishStatus);
+            _pnlFinishBanner = MakeCard(30, 66, 542, 82, SuccessBg, SuccessBorder);
+            _lblFinishBannerTitle = MakeLabel("", 18, 14, 506, 24, SuccessText);
+            _lblFinishBannerTitle.Font = new Font("Malgun Gothic", 10.6f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblFinishBannerBody = MakeLabel("", 18, 42, 506, 32, TextPrimary);
+            _lblFinishBannerBody.Font = new Font("Malgun Gothic", 9.0f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlFinishBanner.Controls.Add(_lblFinishBannerTitle);
+            _pnlFinishBanner.Controls.Add(_lblFinishBannerBody);
+            p.Controls.Add(_pnlFinishBanner);
 
-            Panel testCard = MakeCard(28, 124, 548, 184, Color.FromArgb(248, 250, 253), BorderGray);
-            _lblW5TestTitle = MakeLabel("", 20, 14, 508, 26, TextPrimary);
-            _lblW5TestTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            testCard.Controls.Add(_lblW5TestTitle);
-
-            _btnRunTest = MakeButton("", 20, 48, 320, 40, true);
+            _pnlTestCard = MakeCard(30, 162, 542, 142, CardNeutralBg, BorderGray);
+            _lblTestTitle = MakeLabel("", 18, 14, 506, 22, TextPrimary);
+            _lblTestTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
+            _btnRunTest = MakeButton("", 18, 44, 246, 40, true);
             _btnRunTest.Click += OnRunTestClick;
-            testCard.Controls.Add(_btnRunTest);
+            _lblTestExpect = MakeLabel("", 18, 92, 506, 40, TextMuted);
+            _lblTestExpect.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlTestCard.Controls.Add(_lblTestTitle);
+            _pnlTestCard.Controls.Add(_btnRunTest);
+            _pnlTestCard.Controls.Add(_lblTestExpect);
+            p.Controls.Add(_pnlTestCard);
 
-            _lblTestExpect = MakeLabel("", 20, 100, 508, 72, TextPrimary);
-            testCard.Controls.Add(_lblTestExpect);
-            p.Controls.Add(testCard);
+            _pnlEdgeTipCard = MakeCard(30, 318, 542, 68, InfoBg, InfoBorder);
+            _lblEdgeTipText = MakeLabel("", 18, 18, 360, 34, TextPrimary);
+            _lblEdgeTipText.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblEdgeTipText.TextAlign = ContentAlignment.MiddleLeft;
+            _btnEdgeTipDefaultApps = MakeButton("", 386, 17, 138, 34, false);
+            _btnEdgeTipDefaultApps.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
+            _btnEdgeTipDefaultApps.Click += OnOpenDefaultAppsClick;
+            _pnlEdgeTipCard.Controls.Add(_lblEdgeTipText);
+            _pnlEdgeTipCard.Controls.Add(_btnEdgeTipDefaultApps);
+            _pnlEdgeTipCard.Visible = false;
+            p.Controls.Add(_pnlEdgeTipCard);
 
-            Panel removeCard = MakeCard(28, 328, 548, 84, Color.FromArgb(248, 249, 251), BorderGray);
-            _lblW5RemoveTitle = MakeLabel("", 18, 12, 512, 24, TextPrimary);
-            _lblW5RemoveTitle.Font = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
-            removeCard.Controls.Add(_lblW5RemoveTitle);
+            _pnlRemoveCard = MakeCard(30, 400, 542, 74, Color.White, BorderGray);
+            _lblRemoveTitle = MakeLabel("", 18, 12, 506, 22, TextPrimary);
+            _lblRemoveTitle.Font = new Font("Malgun Gothic", 9.3f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblRemovePath = MakeLabel("", 18, 38, 506, 26, TextMuted);
+            _lblRemovePath.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlRemoveCard.Controls.Add(_lblRemoveTitle);
+            _pnlRemoveCard.Controls.Add(_lblRemovePath);
+            p.Controls.Add(_pnlRemoveCard);
 
-            _lblW5RemovePath = MakeLabel("", 18, 40, 512, 32, TextMuted);
-            removeCard.Controls.Add(_lblW5RemovePath);
-            p.Controls.Add(removeCard);
-
-            _lblW5Footer = AddBody(p, "", 28, 430, 548, 32, TextMuted);
             return p;
         }
 
         private Panel BuildMaintenancePage()
         {
             Panel p = new Panel();
-            p.Size = new Size(604, 518);
 
-            _lblMaintHeading = AddHeading(p, "", 28, 26, 548);
-            _lblMaintSub = AddBody(p, "", 28, 64, 548, 30, TextMuted);
+            _lblMaintHeading = MakeLabel("", 30, 26, 542, 34, SuccessText);
+            _lblMaintHeading.Font = new Font("Malgun Gothic", 15f, FontStyle.Bold, GraphicsUnit.Point);
+            p.Controls.Add(_lblMaintHeading);
 
-            Panel repairCard = MakeCard(28, 114, 548, 104, Color.FromArgb(248, 250, 253), BorderGray);
-            _btnMaintRepair = MakeButton("", 20, 28, 254, 44, !_forceUninstallMode);
+            _pnlMaintStatus = MakeCard(30, 70, 542, 70, SuccessBg, SuccessBorder);
+            _lblMaintStatusText = MakeLabel("", 18, 14, 506, 44, TextPrimary);
+            _lblMaintStatusText.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlMaintStatus.Controls.Add(_lblMaintStatusText);
+            p.Controls.Add(_pnlMaintStatus);
+
+            _btnMaintTest = MakeButton("", 30, 158, 286, 42, true);
+            _btnMaintTest.Click += OnRunTestClick;
+            p.Controls.Add(_btnMaintTest);
+
+            _btnMaintRepair = MakeButton("", 30, 220, 286, 42, false);
             _btnMaintRepair.Click += delegate
             {
-                _installDone = false;
-                ShowPage(WizardPage.BrowserSelect);
+                _diag = RegistryManager.Diagnose();
+                _browsers = BrowserResolver.EnumerateInstalledBrowsers();
+                _effectiveScenario = _diag.Scenario;
+                PopulateBrowserDropdown(false);
+                UpdateSmartScenarioUi();
+                ShowPage(WizardPage.SmartSetup);
             };
-            repairCard.Controls.Add(_btnMaintRepair);
+            p.Controls.Add(_btnMaintRepair);
 
-            _lblMaintRepairDesc = MakeLabel("", 288, 24, 242, 58, TextMuted);
-            repairCard.Controls.Add(_lblMaintRepairDesc);
-            p.Controls.Add(repairCard);
+            _lblMaintRepairDesc = MakeLabel("", 30, 268, 542, 28, TextMuted);
+            _lblMaintRepairDesc.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            p.Controls.Add(_lblMaintRepairDesc);
 
-            Panel removeCard = MakeCard(28, 238, 548, 108, Color.FromArgb(255, 245, 245), Color.FromArgb(214, 150, 150));
-            _btnMaintRemove = MakeButton("", 20, 30, 254, 44, _forceUninstallMode);
-            _btnMaintRemove.Click += delegate
-            {
-                DialogResult ans = ShowLocalizedDialog(
-                    Strings.T("maint.confirm_msg"),
-                    Strings.T("maint.confirm_title"),
-                    true,
-                    SystemIcons.Question);
-                if (ans == DialogResult.Yes)
-                {
-                    ShowPage(WizardPage.UninstallProgress);
-                    ExecuteUninstall();
-                }
-            };
-            removeCard.Controls.Add(_btnMaintRemove);
+            _btnMaintRemove = MakeButton("", 30, 314, 286, 42, false);
+            _btnMaintRemove.Click += OnRemoveClick;
+            p.Controls.Add(_btnMaintRemove);
 
-            _lblMaintRemoveDesc = MakeLabel("", 288, 26, 242, 58, Color.FromArgb(120, 48, 48));
-            removeCard.Controls.Add(_lblMaintRemoveDesc);
-            p.Controls.Add(removeCard);
+            _lblMaintRemoveDesc = MakeLabel("", 30, 362, 542, 36, TextMuted);
+            _lblMaintRemoveDesc.Font = new Font("Malgun Gothic", 8.7f, FontStyle.Regular, GraphicsUnit.Point);
+            p.Controls.Add(_lblMaintRemoveDesc);
 
             return p;
         }
@@ -800,25 +842,152 @@ namespace EdgeRedirectorSetup
         private Panel BuildUninstallPage()
         {
             Panel p = new Panel();
-            p.Size = new Size(604, 518);
 
-            _lblUninstallTitle = AddHeading(p, "", 28, 26, 548);
+            _lblUninstallTitle = MakeLabel("", 30, 28, 542, 34, TextPrimary);
+            _lblUninstallTitle.Font = new Font("Malgun Gothic", 15f, FontStyle.Bold, GraphicsUnit.Point);
+            p.Controls.Add(_lblUninstallTitle);
 
             _pbUninstall = new ProgressBar();
-            _pbUninstall.Bounds = new Rectangle(28, 68, 548, 18);
-            _pbUninstall.Minimum = 0;
+            _pbUninstall.Bounds = new Rectangle(30, 74, 542, 20);
+            _pbUninstall.Style = ProgressBarStyle.Continuous;
             _pbUninstall.Maximum = 100;
             p.Controls.Add(_pbUninstall);
 
             _txtUninstallLog = new TextBox();
+            _txtUninstallLog.Bounds = new Rectangle(30, 110, 542, 230);
             _txtUninstallLog.Multiline = true;
             _txtUninstallLog.ReadOnly = true;
             _txtUninstallLog.ScrollBars = ScrollBars.Vertical;
-            _txtUninstallLog.BackColor = Color.FromArgb(248, 250, 253);
-            _txtUninstallLog.Bounds = new Rectangle(28, 104, 548, 240);
+            _txtUninstallLog.BackColor = Color.FromArgb(248, 249, 251);
+            _txtUninstallLog.BorderStyle = BorderStyle.FixedSingle;
+            _txtUninstallLog.Font = new Font("Malgun Gothic", 9f, FontStyle.Regular, GraphicsUnit.Point);
             p.Controls.Add(_txtUninstallLog);
 
             return p;
+        }
+
+        private void PopulateBrowserDropdown(bool initialLoad)
+        {
+            string prevExe = null;
+            bool prevWasAuto = true;
+            if (!initialLoad)
+            {
+                BrowserChoiceItem oldSel = _cbBrowsers.SelectedItem as BrowserChoiceItem;
+                if (oldSel != null)
+                {
+                    prevWasAuto = oldSel.IsAuto;
+                    prevExe = oldSel.ExePath;
+                }
+            }
+            else if (string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase) &&
+                     !string.IsNullOrWhiteSpace(_config.CustomBrowserPath))
+            {
+                prevWasAuto = false;
+                prevExe = BrowserResolver.NormalizePathSafe(_config.CustomBrowserPath);
+                _customBrowsedPath = prevExe;
+            }
+
+            _suppressBrowserEvent = true;
+            _cbBrowsers.Items.Clear();
+
+            BrowserInfo bestFallback = BrowserResolver.SelectBestFallbackBrowser(_browsers);
+            string autoLabel;
+            string autoFriendly = string.Empty;
+            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !_diag.DefaultBrowser.IsSelf &&
+                !string.IsNullOrWhiteSpace(_diag.DefaultBrowser.ExePath))
+            {
+                autoFriendly = !string.IsNullOrWhiteSpace(_diag.DefaultBrowser.DisplayName)
+                    ? _diag.DefaultBrowser.DisplayName
+                    : BrowserResolver.SafeGetFileNameWithoutExtension(_diag.DefaultBrowser.ExePath);
+                autoLabel = Strings.F("s1.auto_item_fallback", autoFriendly);
+            }
+            else if (bestFallback != null)
+            {
+                autoFriendly = bestFallback.ToString();
+                autoLabel = Strings.F("s1.auto_item", autoFriendly);
+            }
+            else
+            {
+                autoLabel = Strings.T("s1.auto_item_plain");
+            }
+
+            _cbBrowsers.Items.Add(new BrowserChoiceItem
+            {
+                IsAuto = true,
+                ExePath = (bestFallback != null) ? bestFallback.ExePath : string.Empty,
+                FriendlyName = autoFriendly,
+                DisplayText = autoLabel
+            });
+
+            int selectedIndex = 0;
+            bool foundPrev = false;
+            for (int i = 0; i < _browsers.Count; i++)
+            {
+                BrowserInfo b = _browsers[i];
+                if (b == null || string.IsNullOrWhiteSpace(b.ExePath))
+                {
+                    continue;
+                }
+                int idx = _cbBrowsers.Items.Add(new BrowserChoiceItem
+                {
+                    IsAuto = false,
+                    ExePath = b.ExePath,
+                    FriendlyName = b.ToString(),
+                    DisplayText = b.ToString()
+                });
+                if (!prevWasAuto && !string.IsNullOrEmpty(prevExe) &&
+                    string.Equals(b.ExePath, prevExe, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedIndex = idx;
+                    foundPrev = true;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_customBrowsedPath) && File.Exists(_customBrowsedPath) &&
+                !BrowserResolver.IsBlockedTarget(_customBrowsedPath, null))
+            {
+                bool alreadyListed = false;
+                for (int i = 1; i < _cbBrowsers.Items.Count; i++)
+                {
+                    BrowserChoiceItem it = _cbBrowsers.Items[i] as BrowserChoiceItem;
+                    if (it != null && string.Equals(it.ExePath, _customBrowsedPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        alreadyListed = true;
+                        break;
+                    }
+                }
+                if (!alreadyListed)
+                {
+                    int idx = _cbBrowsers.Items.Add(new BrowserChoiceItem
+                    {
+                        IsAuto = false,
+                        ExePath = _customBrowsedPath,
+                        FriendlyName = BrowserResolver.SafeGetFileNameWithoutExtension(_customBrowsedPath),
+                        DisplayText = BrowserResolver.SafeGetFileNameWithoutExtension(_customBrowsedPath)
+                    });
+                    if (!prevWasAuto && !foundPrev &&
+                        string.Equals(_customBrowsedPath, prevExe, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedIndex = idx;
+                    }
+                }
+            }
+
+            if (_cbBrowsers.Items.Count > 0)
+            {
+                _cbBrowsers.SelectedIndex = selectedIndex;
+            }
+            _suppressBrowserEvent = false;
+        }
+
+        private void OnBrowserSelectionChanged(object sender, EventArgs e)
+        {
+            if (_suppressBrowserEvent)
+            {
+                return;
+            }
+            UpdateSmartScenarioUi();
+            UpdateFooterButtons(_currentPage);
         }
 
         private void OnLanguageChanged(object sender, EventArgs e)
@@ -827,9 +996,8 @@ namespace EdgeRedirectorSetup
             {
                 return;
             }
-            string selected = (_cbLang.SelectedIndex == 1) ? "ko" : "en";
-            Strings.CurrentLanguage = selected;
-            _config.Language = selected;
+            Strings.CurrentLanguage = (_cbLang.SelectedIndex == 1) ? "ko" : "en";
+            _config.Language = Strings.CurrentLanguage;
             ApplyLanguage();
         }
 
@@ -841,125 +1009,58 @@ namespace EdgeRedirectorSetup
             _stepLabels[0].Text = Strings.T("sidebar.step1");
             _stepLabels[1].Text = Strings.T("sidebar.step2");
             _stepLabels[2].Text = Strings.T("sidebar.step3");
-            _stepLabels[3].Text = Strings.T("sidebar.step4");
-            _stepLabels[4].Text = Strings.T("sidebar.step5");
             _lblSidebarNote.Text = Strings.T("sidebar.note");
 
-            // Welcome
-            _lblW1Heading.Text = Strings.T("w1.heading");
-            _lblW1Body.Text = Strings.T("w1.body");
-            _lblW1CardTitle.Text = Strings.T("w1.card_title");
-            _lblW1RowBrowserKey.Text = Strings.T("w1.row.browser");
-            _lblW1RowEdgeKey.Text = Strings.T("w1.row.edge");
-            _lblW1RowLinkKey.Text = Strings.T("w1.row.link");
-            _lblW1RowConflictKey.Text = Strings.T("w1.row.conflict");
-            _lblW1RowBrowserVal.Text = GetFriendlyTargetBrowserName();
-            _lblW1RowBrowserVal.ForeColor = (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge) ? WarnText : TextPrimary;
-            _lblW1RowEdgeVal.Text = _diag.EdgeInstalled ? Strings.T("w1.edge.installed") : Strings.T("w1.edge.missing");
-            _lblW1RowEdgeVal.ForeColor = TextPrimary;
-            _lblW1RowLinkVal.Text = _diag.ProtocolRedirectActive
-                ? Strings.T("w1.link.connected")
-                : (_diag.EdgeRemovedLockout
-                    ? Strings.T("w1.link.edge_removed_lockout")
-                    : (_diag.NeedsDefaultAppsConfirmation
-                        ? Strings.T("w1.link.pending_confirm")
-                        : (_diag.EdgeInstalled ? Strings.T("w1.link.edge") : Strings.T("w1.link.none"))));
-            _lblW1RowLinkVal.ForeColor = _diag.ProtocolRedirectActive
-                ? SuccessBorder
-                : ((_diag.EdgeRemovedLockout || _diag.NeedsDefaultAppsConfirmation) ? WarnText : AccentBlue);
-            _lblW1RowConflictVal.Text = (_diag.IfeoStatus == IfeoState.Conflict)
-                ? Strings.F("w1.conflict.yes", RegistryManager.FormatIfeoConflictDetail(_diag))
-                : Strings.T("w1.conflict.no");
-            _lblW1RowConflictVal.ForeColor = (_diag.IfeoStatus == IfeoState.Conflict) ? WarnText : TextPrimary;
-            _lblW1Footer.Text = Strings.T("w1.footer");
-
-            // Browser select
-            _lblW2Heading.Text = Strings.T("w2.heading");
-            _lblW2Body.Text = Strings.T("w2.body");
-            _rbAuto.Text = Strings.T("w2.auto_title");
-            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !_diag.DefaultBrowser.IsSelf && !string.IsNullOrEmpty(_diag.DefaultBrowser.DisplayName))
-            {
-                _lblW2AutoDesc.Text = Strings.F("w2.auto_desc_with_name", _diag.DefaultBrowser.DisplayName);
-            }
-            else
-            {
-                string effectiveName = GetFriendlyTargetBrowserName();
-                if (!string.IsNullOrEmpty(effectiveName) && effectiveName != Strings.T("browser.default_fallback"))
-                {
-                    _lblW2AutoDesc.Text = Strings.F("w2.auto_desc_with_name", effectiveName);
-                }
-                else
-                {
-                    _lblW2AutoDesc.Text = Strings.T("w2.auto_desc_plain");
-                }
-            }
-            _rbCustom.Text = Strings.T("w2.custom_title");
+            _lblS1Heading.Text = Strings.T("s1.heading");
+            _lblS1Sub.Text = Strings.T("s1.sub");
+            _lblBrowserTitle.Text = Strings.T("s1.browser_title");
             _btnBrowse.Text = Strings.T("btn.browse");
-            if (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge)
-            {
-                _lblBrowserHint.Text = Strings.T("w2.hint_edge_default");
-            }
-            else if (_browsers.Count == 0)
-            {
-                _lblBrowserHint.Text = Strings.T("w2.hint_no_browsers");
-            }
-            else
-            {
-                _lblBrowserHint.Text = string.Empty;
-            }
-            UpdateHoloToggleText();
-            _chkHolo.Text = Strings.T("w2.holo_chk");
+            _btnTipDefaultApps.Text = Strings.T("btn.open_default_apps");
 
-            // Summary
-            _lblW3Heading.Text = Strings.T("w3.heading");
-            _lblW3ChangeTitle.Text = Strings.T("w3.change_title");
-            _lblW3Change1.Text = Strings.T("w3.change_1");
-            _lblW3Change2.Text = Strings.T("w3.change_2");
-            UpdateSummaryLabels();
-            _lblW3SafeTitle.Text = Strings.T("w3.safe_title");
-            _lblW3SafeBody.Text = Strings.T("w3.safe_body");
-            _lblW3Footer.Text = Strings.T("w3.footer");
+            _btnLockoutWinget.Text = Strings.T("s1.act_lockout.btn_winget");
+            _btnLockoutDownload.Text = Strings.T("s1.act_lockout.btn_download");
+            _btnLockoutRecheck.Text = Strings.T("btn.recheck");
+            _btnLockoutBg.Text = Strings.T("s1.act_lockout.btn_bg");
+            _btnNoBrowserChrome.Text = Strings.T("s1.act_nobrowser.btn_chrome");
+            _btnNoBrowserBrowse.Text = Strings.T("btn.browse");
+            _btnNoBrowserRecheck.Text = Strings.T("btn.recheck");
 
-            // Install & verify
-            _lblW4Heading.Text = Strings.T("w4.heading");
-            _lblOkTitle.Text = Strings.T("w4.ok_title");
-            _lblManualTitle.Text = Strings.T("w4.manual_title");
-            _lblManualSub.Text = Strings.T("w4.manual_sub");
-            _btnOpenDefaultApps.Text = Strings.T("w4.open_settings");
-            _lblManualStatus.Text = _settingsOpened ? Strings.T("w4.opened_settings") : Strings.T("w4.waiting");
-            _lblStep1.Text = Strings.T("w4.step1");
+            UpdateOptsToggleText();
+            _chkHolo.Text = Strings.T("s1.opt_holo");
+            _chkProtocolOnly.Text = Strings.T("s1.opt_protocol_only");
+
+            PopulateBrowserDropdown(false);
+            UpdateSmartScenarioUi();
+
+            // Step 2
+            _lblA2Heading.Text = _operationRunning ? Strings.T("a2.heading_running") : Strings.T("a2.heading_action");
+            _lblUacTitle.Text = Strings.T("a2.uac_title");
+            _lblUacBody.Text = Strings.T("a2.uac_body");
+            _btnUacRetry.Text = Strings.T("a2.uac_retry_btn");
+            _btnUacManual.Text = Strings.T("a2.uac_manual_btn");
+            _lblWingetFailTitle.Text = Strings.T("a2.winget_fail_title");
+            _lblWingetFailBody.Text = Strings.T("a2.winget_fail_body");
+            _btnWingetDownload.Text = Strings.T("s1.act_lockout.btn_download");
+            _btnWingetRecheck.Text = Strings.T("btn.recheck");
+            _btnWingetBg.Text = Strings.T("s1.act_lockout.btn_bg");
+            _lblManualTitle.Text = Strings.T("a2.manual_title");
+            _lblManualSub.Text = Strings.T("a2.manual_sub");
+            _btnOpenDefaultApps.Text = Strings.T("a2.open_settings");
+            _lblManualStatus.Text = _settingsOpened ? Strings.T("a2.opened_settings") : Strings.T("a2.waiting");
+            _lblStep1.Text = Strings.T("a2.step1");
             _btnCopyAppName.Text = _copiedClicked ? Strings.T("btn.copied") : Strings.T("btn.copy");
-            _lblStep2.Text = Strings.T("w4.step2");
-            _lblStep3.Text = Strings.T("w4.step3");
-            _lblManualHint.Text = Strings.T("w4.hint");
-            UpdateIfeoToggleText();
-            _lblIfeoDesc.Text = Strings.T("w4.ifeo_desc");
-            _btnApplyIfeo.Text = Strings.T("w4.ifeo_btn");
-            _lblLockoutTitle.Text = Strings.T("w4.lockout_title");
-            _lblLockoutBody.Text = Strings.F("w4.lockout_body", GetFriendlyTargetBrowserName());
-            _btnDownloadEdge.Text = Strings.T("w4.btn_download_edge");
-            _btnBgSettings.Text = Strings.T("w4.btn_bg_settings");
-            if (_installDone)
-            {
-                UpdateInstallResultCards();
-            }
+            _lblStep2.Text = Strings.T("a2.step2");
+            _lblStep3.Text = Strings.T("a2.step3");
+            _lblManualHint.Text = Strings.T("a2.hint");
+            _btnManualIfeo.Text = Strings.T("a2.manual_ifeo_btn");
 
-            // Finish
-            _lblW5Heading.Text = Strings.T("w5.heading");
-            _lblW5TestTitle.Text = Strings.T("w5.test_title");
-            _btnRunTest.Text = Strings.T("w5.test_btn");
-            _lblW5RemoveTitle.Text = Strings.T("w5.remove_title");
-            _lblW5RemovePath.Text = Strings.T("w5.remove_path");
-            _lblW5Footer.Text = Strings.T("w5.footer");
+            // Step 3
             UpdateFinishLabels();
 
-            // Maintenance & uninstall
-            _lblMaintHeading.Text = _forceUninstallMode ? Strings.T("maint.heading_uninstall") : Strings.T("maint.heading_installed");
-            _lblMaintSub.Text = Strings.T("maint.sub");
-            _btnMaintRepair.Text = Strings.T("maint.repair_btn");
-            _lblMaintRepairDesc.Text = Strings.T("maint.repair_desc");
-            _btnMaintRemove.Text = Strings.T("maint.remove_btn");
-            _lblMaintRemoveDesc.Text = Strings.T("maint.remove_desc");
+            // Maintenance
+            UpdateMaintenanceLabels();
+
+            // Uninstall
             if (_operationRunning && _currentPage == WizardPage.UninstallProgress)
             {
                 _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
@@ -980,14 +1081,237 @@ namespace EdgeRedirectorSetup
             UpdateFooterButtons(_currentPage);
         }
 
-        private void UpdateHoloToggleText()
+        private void UpdateOptsToggleText()
         {
-            _btnHoloToggle.Text = Strings.T(_holoExpanded ? "w2.holo_toggle_hide" : "w2.holo_toggle_show");
+            _btnOptsToggle.Text = Strings.T(_optsExpanded ? "s1.opts_hide" : "s1.opts_show");
         }
 
-        private void UpdateIfeoToggleText()
+        private bool HasUsableSelectedBrowser()
         {
-            _btnIfeoToggle.Text = Strings.T(_ifeoExpanded ? "w4.ifeo_toggle_hide" : "w4.ifeo_toggle_show");
+            BrowserChoiceItem sel = _cbBrowsers.SelectedItem as BrowserChoiceItem;
+            if (sel == null)
+            {
+                return false;
+            }
+            if (!sel.IsAuto)
+            {
+                return !string.IsNullOrEmpty(sel.ExePath) &&
+                       File.Exists(sel.ExePath) &&
+                       !BrowserResolver.IsBlockedTarget(sel.ExePath, null);
+            }
+            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !_diag.DefaultBrowser.IsSelf &&
+                !string.IsNullOrEmpty(_diag.DefaultBrowser.ExePath) && File.Exists(_diag.DefaultBrowser.ExePath))
+            {
+                return true;
+            }
+            BrowserInfo best = BrowserResolver.SelectBestFallbackBrowser(_browsers);
+            return (best != null && !string.IsNullOrEmpty(best.ExePath));
+        }
+
+        private void UpdateSmartScenarioUi()
+        {
+            string targetName = GetFriendlyTargetBrowserName();
+            string conflictName = !string.IsNullOrEmpty(_qaConflictOverride)
+                ? _qaConflictOverride
+                : RegistryManager.FormatIfeoConflictDetail(_diag);
+            if (string.IsNullOrWhiteSpace(conflictName))
+            {
+                conflictName = Strings.T("tool.other_redirector");
+            }
+
+            // Recompute effective scenario only when user browsed a valid custom .exe while no browsers were detected.
+            SetupScenario scn = _effectiveScenario;
+            if (scn == SetupScenario.NoOtherBrowserInstalled && !string.IsNullOrEmpty(_customBrowsedPath) && HasUsableSelectedBrowser())
+            {
+                if (!_diag.EdgeInstalled && _diag.EdgeRemovedLockout)
+                {
+                    scn = SetupScenario.EdgeRemovedLockout;
+                }
+                else if (_diag.EdgeInstalled && _diag.IfeoStatus == IfeoState.Conflict)
+                {
+                    scn = SetupScenario.ConflictReplaceOneClick;
+                }
+                else if (_diag.EdgeInstalled)
+                {
+                    scn = SetupScenario.ReadyOneClickIfeo;
+                }
+                else
+                {
+                    scn = SetupScenario.DirectProtocolReady;
+                }
+            }
+
+            bool edgeIsDefault = (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge);
+            if (edgeIsDefault && HasUsableSelectedBrowser())
+            {
+                _lblBrowserTip.Bounds = new Rectangle(16, 65, 376, 24);
+                _lblBrowserTip.Text = Strings.F("s1.edge_default_tip", targetName);
+                _lblBrowserTip.ForeColor = AccentBlue;
+                _btnTipDefaultApps.Visible = true;
+            }
+            else
+            {
+                _lblBrowserTip.Bounds = new Rectangle(16, 65, 510, 24);
+                _lblBrowserTip.Text = Strings.T("s1.normal_tip");
+                _lblBrowserTip.ForeColor = TextMuted;
+                _btnTipDefaultApps.Visible = false;
+            }
+
+            _chkProtocolOnly.Visible = _diag.EdgeInstalled;
+
+            string inactivePrefix = (_diag.IsInstalled && !_diag.ProtocolRedirectActive)
+                ? Strings.T("scn.installed_inactive.prefix")
+                : string.Empty;
+
+            if (scn == SetupScenario.AlreadyActive)
+            {
+                SetCardColors(_pnlStatusBanner, SuccessBg, SuccessBorder);
+                _lblBannerTitle.ForeColor = SuccessText;
+                _lblBannerTitle.Text = Strings.T("scn.active.title");
+                _lblBannerBody.Text = Strings.F("scn.active.body", targetName, GetActiveMethodLabel());
+            }
+            else if (scn == SetupScenario.ConflictReplaceOneClick)
+            {
+                SetCardColors(_pnlStatusBanner, WarnBg, WarnBorder);
+                _lblBannerTitle.ForeColor = WarnText;
+                _lblBannerTitle.Text = inactivePrefix + Strings.F("scn.conflict.title", conflictName);
+                _lblBannerBody.Text = Strings.T("scn.conflict.body");
+            }
+            else if (scn == SetupScenario.EdgeRemovedLockout)
+            {
+                SetCardColors(_pnlStatusBanner, WarnBg, WarnBorder);
+                _lblBannerTitle.ForeColor = WarnText;
+                _lblBannerTitle.Text = inactivePrefix + Strings.T("scn.lockout.title");
+                _lblBannerBody.Text = Strings.T("scn.lockout.body");
+            }
+            else if (scn == SetupScenario.NoOtherBrowserInstalled)
+            {
+                SetCardColors(_pnlStatusBanner, WarnBg, WarnBorder);
+                _lblBannerTitle.ForeColor = WarnText;
+                _lblBannerTitle.Text = inactivePrefix + Strings.T("scn.nobrowser.title");
+                _lblBannerBody.Text = Strings.T("scn.nobrowser.body");
+            }
+            else if (scn == SetupScenario.DirectProtocolReady || (_chkProtocolOnly.Checked && _diag.EdgeInstalled))
+            {
+                SetCardColors(_pnlStatusBanner, InfoBg, InfoBorder);
+                _lblBannerTitle.ForeColor = AccentBlue;
+                _lblBannerTitle.Text = inactivePrefix + Strings.T("scn.direct.title");
+                _lblBannerBody.Text = Strings.T("scn.direct.body");
+            }
+            else
+            {
+                SetCardColors(_pnlStatusBanner, InfoBg, InfoBorder);
+                _lblBannerTitle.ForeColor = AccentBlue;
+                _lblBannerTitle.Text = inactivePrefix + Strings.T("scn.ready_ifeo.title");
+                _lblBannerBody.Text = Strings.T("scn.ready_ifeo.body");
+            }
+
+            _chkReplaceConflict.Visible = false;
+            _lblConflictUncheckedNote.Visible = false;
+            _pnlLockoutBtns.Visible = false;
+            _pnlNoBrowserBtns.Visible = false;
+
+            if (scn == SetupScenario.ConflictReplaceOneClick && !_chkProtocolOnly.Checked)
+            {
+                _lblActionTitle.Text = Strings.T("s1.act_conflict.title");
+                _lblActionBody.Bounds = new Rectangle(16, 34, 510, 48);
+                _lblActionBody.Text = Strings.F("s1.act_conflict.body", conflictName);
+                _chkReplaceConflict.Text = Strings.F("s1.act_conflict.chk", conflictName);
+                _chkReplaceConflict.Visible = true;
+                _lblConflictUncheckedNote.Text = Strings.T("s1.act_conflict.unchecked_note");
+                _lblConflictUncheckedNote.Visible = !_chkReplaceConflict.Checked;
+            }
+            else if (scn == SetupScenario.EdgeRemovedLockout)
+            {
+                _lblActionTitle.Text = Strings.T("s1.act_lockout.title");
+                _lblActionBody.Bounds = new Rectangle(16, 34, 510, 58);
+                _lblActionBody.Text = Strings.F("s1.act_lockout.body", targetName);
+                _btnLockoutWinget.Visible = !string.IsNullOrEmpty(_wingetPath);
+                _pnlLockoutBtns.Visible = true;
+            }
+            else if (scn == SetupScenario.NoOtherBrowserInstalled)
+            {
+                _lblActionTitle.Text = Strings.T("s1.act_nobrowser.title");
+                _lblActionBody.Bounds = new Rectangle(16, 34, 510, 58);
+                _lblActionBody.Text = Strings.T("s1.act_nobrowser.body");
+                _pnlNoBrowserBtns.Visible = true;
+            }
+            else if (scn == SetupScenario.DirectProtocolReady || (_chkProtocolOnly.Checked && _diag.EdgeInstalled))
+            {
+                _lblActionTitle.Text = Strings.T("s1.act_direct.title");
+                _lblActionBody.Bounds = new Rectangle(16, 36, 510, 96);
+                _lblActionBody.Text = Strings.F("s1.act_direct.body", targetName);
+            }
+            else
+            {
+                _lblActionTitle.Text = Strings.T("s1.act_ready.title");
+                _lblActionBody.Bounds = new Rectangle(16, 36, 510, 96);
+                _lblActionBody.Text = Strings.F("s1.act_ready.body", targetName);
+            }
+        }
+
+        private void UpdateSmartActionVisuals()
+        {
+            _lblConflictUncheckedNote.Visible = _chkReplaceConflict.Visible && !_chkReplaceConflict.Checked;
+        }
+
+        private void UpdateFinishLabels()
+        {
+            string target = GetFriendlyTargetBrowserName();
+            if (_diag.ProtocolRedirectActive)
+            {
+                _lblF3Heading.Text = Strings.T("f3.heading_ok");
+                SetCardColors(_pnlFinishBanner, SuccessBg, SuccessBorder);
+                _lblFinishBannerTitle.ForeColor = SuccessText;
+                _lblFinishBannerTitle.Text = Strings.F("f3.status_ok_title", GetActiveMethodLabel());
+                _lblFinishBannerBody.Text = Strings.F("f3.status_ok_body", target);
+            }
+            else
+            {
+                _lblF3Heading.Text = Strings.T("f3.heading_pending");
+                SetCardColors(_pnlFinishBanner, WarnBg, WarnBorder);
+                _lblFinishBannerTitle.ForeColor = WarnText;
+                _lblFinishBannerTitle.Text = Strings.T("f3.status_pending_title");
+                _lblFinishBannerBody.Text = Strings.T("f3.status_pending_body");
+            }
+
+            _lblTestTitle.Text = Strings.T("f3.test_title");
+            _btnRunTest.Text = Strings.T("f3.test_btn");
+            _lblTestExpect.Text = Strings.F("f3.test_expect", target);
+
+            bool showEdgeTip = (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge);
+            _pnlEdgeTipCard.Visible = showEdgeTip;
+            _lblEdgeTipText.Text = Strings.T("f3.edge_tip_text");
+            _btnEdgeTipDefaultApps.Text = Strings.T("btn.open_default_apps");
+
+            _pnlRemoveCard.Top = showEdgeTip ? 400 : 318;
+            _lblRemoveTitle.Text = Strings.T("f3.remove_title");
+            _lblRemovePath.Text = Strings.T("f3.remove_path");
+        }
+
+        private void UpdateMaintenanceLabels()
+        {
+            string target = GetFriendlyTargetBrowserName();
+            if (_forceUninstallMode)
+            {
+                _lblMaintHeading.ForeColor = TextPrimary;
+                _lblMaintHeading.Text = Strings.T("maint.heading_uninstall");
+                SetCardColors(_pnlMaintStatus, WarnBg, WarnBorder);
+            }
+            else
+            {
+                _lblMaintHeading.ForeColor = SuccessText;
+                _lblMaintHeading.Text = Strings.T("maint.heading_active");
+                SetCardColors(_pnlMaintStatus, SuccessBg, SuccessBorder);
+            }
+
+            _lblMaintStatusText.Text = Strings.F("maint.status_line", target, GetActiveMethodLabel());
+            _btnMaintTest.Visible = !_forceUninstallMode;
+            _btnMaintTest.Text = Strings.T("maint.test_btn");
+            _btnMaintRepair.Text = Strings.T("maint.repair_btn");
+            _lblMaintRepairDesc.Text = Strings.T("maint.repair_desc");
+            _btnMaintRemove.Text = Strings.T("maint.remove_btn");
+            _lblMaintRemoveDesc.Text = Strings.T("maint.remove_desc");
         }
 
         private void ShowPage(WizardPage page)
@@ -995,10 +1319,8 @@ namespace EdgeRedirectorSetup
             _currentPage = page;
             _pollTimer.Stop();
 
-            _pageWelcome.Visible = (page == WizardPage.Welcome);
-            _pageBrowser.Visible = (page == WizardPage.BrowserSelect);
-            _pageSummary.Visible = (page == WizardPage.Summary);
-            _pageInstall.Visible = (page == WizardPage.InstallAndVerify);
+            _pageSmart.Visible = (page == WizardPage.SmartSetup);
+            _pageApply.Visible = (page == WizardPage.AutoApply);
             _pageFinish.Visible = (page == WizardPage.Finish);
             _pageMaintenance.Visible = (page == WizardPage.Maintenance);
             _pageUninstall.Visible = (page == WizardPage.UninstallProgress);
@@ -1031,9 +1353,9 @@ namespace EdgeRedirectorSetup
                 }
             }
 
-            if (page == WizardPage.Summary)
+            if (page == WizardPage.SmartSetup)
             {
-                UpdateSummaryLabels();
+                UpdateSmartScenarioUi();
             }
             else if (page == WizardPage.Finish)
             {
@@ -1043,6 +1365,7 @@ namespace EdgeRedirectorSetup
             else if (page == WizardPage.Maintenance)
             {
                 _diag = RegistryManager.Diagnose();
+                UpdateMaintenanceLabels();
             }
 
             UpdateFooterButtons(page);
@@ -1051,44 +1374,28 @@ namespace EdgeRedirectorSetup
         private void UpdateFooterButtons(WizardPage page)
         {
             _btnBack.Text = Strings.T("btn.back");
-            if (page == WizardPage.Welcome)
+            _btnFooterUninstall.Text = Strings.T("btn.uninstall");
+            _btnFooterUninstall.Visible = false;
+
+            if (page == WizardPage.SmartSetup)
             {
+                _btnFooterUninstall.Visible = _diag.IsInstalled && !_diag.ProtocolRedirectActive;
+                _btnFooterUninstall.Enabled = !_operationRunning;
                 _btnBack.Visible = false;
                 _btnNext.Visible = true;
-                _btnNext.Enabled = true;
-                _btnNext.Text = Strings.T("btn.next");
+                _btnNext.Text = Strings.T("btn.oneclick");
+                bool canRun = HasUsableSelectedBrowser() && _effectiveScenario != SetupScenario.EdgeRemovedLockout;
+                _btnNext.Enabled = !_operationRunning && canRun;
                 _btnCancel.Visible = true;
-                _btnCancel.Enabled = true;
+                _btnCancel.Enabled = !_operationRunning;
                 _btnCancel.Text = Strings.T("btn.cancel");
             }
-            else if (page == WizardPage.BrowserSelect)
+            else if (page == WizardPage.AutoApply)
             {
                 _btnBack.Visible = true;
-                _btnBack.Enabled = true;
+                _btnBack.Enabled = !_operationRunning;
                 _btnNext.Visible = true;
-                _btnNext.Enabled = true;
-                _btnNext.Text = Strings.T("btn.next");
-                _btnCancel.Visible = true;
-                _btnCancel.Enabled = true;
-                _btnCancel.Text = Strings.T("btn.cancel");
-            }
-            else if (page == WizardPage.Summary)
-            {
-                _btnBack.Visible = true;
-                _btnBack.Enabled = true;
-                _btnNext.Visible = true;
-                _btnNext.Enabled = true;
-                _btnNext.Text = Strings.T("btn.install");
-                _btnCancel.Visible = true;
-                _btnCancel.Enabled = true;
-                _btnCancel.Text = Strings.T("btn.cancel");
-            }
-            else if (page == WizardPage.InstallAndVerify)
-            {
-                _btnBack.Visible = true;
-                _btnBack.Enabled = _installDone;
-                _btnNext.Visible = true;
-                _btnNext.Enabled = _installDone;
+                _btnNext.Enabled = !_operationRunning;
                 _btnNext.Text = Strings.T("btn.next");
                 _btnCancel.Visible = true;
                 _btnCancel.Enabled = !_operationRunning;
@@ -1114,53 +1421,41 @@ namespace EdgeRedirectorSetup
             else if (page == WizardPage.UninstallProgress)
             {
                 _btnBack.Visible = false;
-                _btnNext.Visible = true;
-                _btnNext.Enabled = _uninstallDone || _uninstallExitCode != 0;
+                _btnNext.Visible = _uninstallDone;
+                _btnNext.Enabled = _uninstallDone;
                 _btnNext.Text = Strings.T("btn.finish");
-                _btnCancel.Visible = false;
+                _btnCancel.Visible = !_uninstallDone;
+                _btnCancel.Enabled = !_operationRunning;
+                _btnCancel.Text = Strings.T("btn.close");
             }
         }
 
         private void OnBackClick(object sender, EventArgs e)
         {
-            if (_currentPage == WizardPage.BrowserSelect)
+            if (_currentPage == WizardPage.AutoApply || _currentPage == WizardPage.Finish)
             {
-                ShowPage(_diag.IsInstalled ? WizardPage.Maintenance : WizardPage.Welcome);
-            }
-            else if (_currentPage == WizardPage.Summary)
-            {
-                ShowPage(WizardPage.BrowserSelect);
-            }
-            else if (_currentPage == WizardPage.InstallAndVerify)
-            {
-                ShowPage(WizardPage.Summary);
-            }
-            else if (_currentPage == WizardPage.Finish)
-            {
-                ShowPage(WizardPage.InstallAndVerify);
+                _diag = RegistryManager.Diagnose();
+                _browsers = BrowserResolver.EnumerateInstalledBrowsers();
+                _effectiveScenario = _diag.Scenario;
+                PopulateBrowserDropdown(false);
+                ShowPage(WizardPage.SmartSetup);
             }
         }
 
         private void OnNextClick(object sender, EventArgs e)
         {
-            if (_currentPage == WizardPage.Welcome)
+            if (_currentPage == WizardPage.SmartSetup)
             {
-                ShowPage(WizardPage.BrowserSelect);
-            }
-            else if (_currentPage == WizardPage.BrowserSelect)
-            {
-                if (!SaveBrowserSelectionFromUi())
+                if (!ValidateAndCaptureBrowserConfig())
                 {
                     return;
                 }
-                ShowPage(WizardPage.Summary);
+                _lastApplyReplaceChecked = _chkReplaceConflict.Checked;
+                _lastApplyProtocolOnly = _chkProtocolOnly.Checked;
+                ShowPage(WizardPage.AutoApply);
+                ExecuteOneClickSetup();
             }
-            else if (_currentPage == WizardPage.Summary)
-            {
-                ShowPage(WizardPage.InstallAndVerify);
-                ExecuteInstall();
-            }
-            else if (_currentPage == WizardPage.InstallAndVerify)
+            else if (_currentPage == WizardPage.AutoApply)
             {
                 ShowPage(WizardPage.Finish);
             }
@@ -1170,130 +1465,92 @@ namespace EdgeRedirectorSetup
             }
         }
 
-        private void OnBrowserModeChanged(object sender, EventArgs e)
+        private bool ValidateAndCaptureBrowserConfig()
         {
-            bool custom = _rbCustom.Checked;
-            _cbBrowsers.Enabled = custom;
-            _btnBrowse.Enabled = custom;
-        }
-
-        private void OnBrowseBrowser(object sender, EventArgs e)
-        {
-            using (OpenFileDialog ofd = new OpenFileDialog())
+            BrowserChoiceItem sel = _cbBrowsers.SelectedItem as BrowserChoiceItem;
+            if (sel == null)
             {
-                ofd.Title = Strings.T("w2.browse_title");
-                ofd.Filter = Strings.T("w2.browse_filter");
-                if (ofd.ShowDialog(this) == DialogResult.OK)
-                {
-                    string selected = BrowserResolver.NormalizePathSafe(ofd.FileName);
-                    if (BrowserResolver.IsBlockedTarget(selected, null))
-                    {
-                        ShowLocalizedDialog(
-                            Strings.T("w2.blocked_msg"),
-                            Strings.T("w2.blocked_title"),
-                            false,
-                            SystemIcons.Information);
-                        return;
-                    }
-                    SelectOrAddBrowserInCombo(selected);
-                    _rbCustom.Checked = true;
-                }
-            }
-        }
-
-        private void SelectOrAddBrowserInCombo(string exePath)
-        {
-            string norm = BrowserResolver.NormalizePathSafe(exePath);
-            for (int i = 0; i < _cbBrowsers.Items.Count; i++)
-            {
-                BrowserInfo b = _cbBrowsers.Items[i] as BrowserInfo;
-                if (b != null && string.Equals(BrowserResolver.NormalizePathSafe(b.ExePath), norm, StringComparison.OrdinalIgnoreCase))
-                {
-                    _cbBrowsers.SelectedIndex = i;
-                    return;
-                }
+                ShowLocalizedDialog(Strings.T("w2.need_browser_msg"), Strings.T("w2.need_browser_title"), false, SystemIcons.Information);
+                return false;
             }
 
-            BrowserInfo added = new BrowserInfo();
-            added.DisplayName = BrowserResolver.GetFriendlyNameForPath(norm);
-            added.ExePath = norm;
-            _cbBrowsers.Items.Add(added);
-            _cbBrowsers.SelectedItem = added;
-        }
-
-        private bool SaveBrowserSelectionFromUi()
-        {
-            _config.HandleHolographic = _chkHolo.Checked;
-            _config.Language = Strings.CurrentLanguage;
-            if (_rbCustom.Checked)
+            if (!sel.IsAuto)
             {
-                BrowserInfo sel = _cbBrowsers.SelectedItem as BrowserInfo;
-                if (sel == null || string.IsNullOrEmpty(sel.ExePath) || !File.Exists(sel.ExePath))
+                if (string.IsNullOrEmpty(sel.ExePath) || !File.Exists(sel.ExePath))
                 {
-                    ShowLocalizedDialog(
-                        Strings.T("w2.need_browser_msg"),
-                        Strings.T("w2.need_browser_title"),
-                        false,
-                        SystemIcons.Information);
+                    ShowLocalizedDialog(Strings.T("w2.need_browser_msg"), Strings.T("w2.need_browser_title"), false, SystemIcons.Information);
                     return false;
                 }
                 if (BrowserResolver.IsBlockedTarget(sel.ExePath, null))
                 {
-                    ShowLocalizedDialog(
-                        Strings.T("w2.blocked_msg"),
-                        Strings.T("w2.blocked_title"),
-                        false,
-                        SystemIcons.Information);
+                    ShowLocalizedDialog(Strings.T("w2.blocked_msg"), Strings.T("w2.blocked_title"), false, SystemIcons.Warning);
                     return false;
                 }
-                _config.Mode = "custom";
-                _config.CustomBrowserPath = sel.ExePath;
             }
-            else
-            {
-                _config.Mode = "auto";
-                _config.CustomBrowserPath = string.Empty;
-            }
+
+            _config = SetupEngine.BuildSmartConfig(_diag, sel.ExePath, sel.IsAuto, _chkHolo.Checked, Strings.CurrentLanguage);
             return true;
         }
 
-        private void UpdateSummaryLabels()
+        private void ExecuteOneClickSetup()
         {
-            _lblSummaryBrowser.Text = Strings.F("w3.target_browser", GetFriendlyTargetBrowserName());
-            _lblSummaryHolo.Text = Strings.T(_config.HandleHolographic ? "w3.holo_on" : "w3.holo_off");
-        }
-
-        private void ExecuteInstall()
-        {
-            _installDone = false;
             _operationRunning = true;
-            _btnBack.Enabled = false;
-            _btnNext.Enabled = false;
-            _btnCancel.Enabled = false;
-            _txtInstallLog.Clear();
-            _pnlAutoSuccess.Visible = false;
-            _pnlManualGuide.Visible = false;
-            _pnlAdvancedIfeo.Visible = false;
-            _pnlLockoutCard.Visible = false;
-            _pbInstall.Value = 20;
+            _lblA2Heading.Text = Strings.T("a2.heading_running");
+            _pbApply.Value = 15;
+            _txtApplyLog.Clear();
+            HideApplyCards();
+            UpdateFooterButtons(WizardPage.AutoApply);
 
-            ConfigStore configSnapshot = new ConfigStore();
-            configSnapshot.Mode = _config.Mode;
-            configSnapshot.CustomBrowserPath = _config.CustomBrowserPath;
-            configSnapshot.FallbackBrowserPath = _config.FallbackBrowserPath;
-            configSnapshot.HandleHolographic = _config.HandleHolographic;
-            configSnapshot.Language = Strings.CurrentLanguage;
+            ConfigStore snapshot = new ConfigStore();
+            snapshot.Mode = _config.Mode;
+            snapshot.CustomBrowserPath = _config.CustomBrowserPath;
+            snapshot.FallbackBrowserPath = _config.FallbackBrowserPath;
+            snapshot.HandleHolographic = _config.HandleHolographic;
+            snapshot.Language = Strings.CurrentLanguage;
+
+            bool replaceConflict = _lastApplyReplaceChecked;
+            bool protocolOnly = _lastApplyProtocolOnly;
+            string selfExe = Process.GetCurrentProcess().MainModule.FileName;
+            string lang = Strings.CurrentLanguage;
 
             System.Threading.Thread worker = new System.Threading.Thread(delegate()
             {
                 DiagnosticInfo resultDiag = null;
                 Exception error = null;
+                bool triedIfeo = false;
+                bool uacCanceled = false;
+                int ifeoExitCode = 0;
+
                 try
                 {
-                    resultDiag = SetupEngine.Install(configSnapshot, false, delegate(string msg)
+                    SafeInvoke(delegate { AppendLog(_txtApplyLog, Strings.T("a2.log_start")); });
+                    resultDiag = SetupEngine.Install(snapshot, false, delegate(string msg)
                     {
-                        SafeInvoke(delegate { AppendLog(_txtInstallLog, msg); });
+                        SafeInvoke(delegate { AppendLog(_txtApplyLog, msg); });
                     });
+
+                    SafeInvoke(delegate { _pbApply.Value = 55; });
+
+                    bool shouldTryIfeo =
+                        resultDiag.EdgeInstalled &&
+                        !protocolOnly &&
+                        !resultDiag.ProtocolRedirectActive &&
+                        (resultDiag.IfeoStatus != IfeoState.Conflict || replaceConflict);
+
+                    if (shouldTryIfeo)
+                    {
+                        triedIfeo = true;
+                        bool doReplace = (resultDiag.IfeoStatus == IfeoState.Conflict) && replaceConflict;
+                        SafeInvoke(delegate
+                        {
+                            AppendLog(_txtApplyLog, Strings.T(doReplace ? "a2.log_ifeo_replace_prompt" : "a2.log_ifeo_prompt"));
+                        });
+                        SetupEngine.RunElevatedIfeoApply(selfExe, doReplace, lang, out ifeoExitCode, out uacCanceled);
+                        if (!uacCanceled && ifeoExitCode == 0)
+                        {
+                            resultDiag = RegistryManager.Diagnose();
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -1303,27 +1560,53 @@ namespace EdgeRedirectorSetup
                 SafeInvoke(delegate
                 {
                     _operationRunning = false;
-                    _btnCancel.Enabled = true;
+
                     if (error != null)
                     {
                         string friendlyErr = FormatExceptionForUser(error);
-                        _pbInstall.Value = 0;
-                        AppendLog(_txtInstallLog, Strings.F("w4.install_err_log", friendlyErr));
-                        ShowLocalizedDialog(
-                            Strings.F("w4.install_err_msg", friendlyErr),
-                            Strings.T("w4.install_err_title"),
-                            false,
-                            SystemIcons.Warning);
-                        _btnBack.Enabled = true;
+                        _pbApply.Value = 0;
+                        _lblA2Heading.Text = Strings.T("a2.heading_action");
+                        AppendLog(_txtApplyLog, Strings.F("w4.install_err_log", friendlyErr));
+                        ShowLocalizedDialog(Strings.F("w4.install_err_msg", friendlyErr), Strings.T("w4.install_err_title"), false, SystemIcons.Warning);
+                        UpdateFooterButtons(WizardPage.AutoApply);
+                        return;
+                    }
+
+                    _diag = resultDiag;
+                    _effectiveScenario = _diag.Scenario;
+                    _pbApply.Value = 100;
+
+                    if (_diag.ProtocolRedirectActive)
+                    {
+                        if (triedIfeo && ifeoExitCode == 0)
+                        {
+                            AppendLog(_txtApplyLog, Strings.T("a2.log_ifeo_ok"));
+                        }
+                        ShowPage(WizardPage.Finish);
+                        return;
+                    }
+
+                    _lblA2Heading.Text = Strings.T("a2.heading_action");
+                    UpdateFooterButtons(WizardPage.AutoApply);
+
+                    if (triedIfeo && uacCanceled)
+                    {
+                        AppendLog(_txtApplyLog, Strings.T("a2.log_ifeo_canceled"));
+                        _pnlUacRetryCard.Visible = true;
+                    }
+                    else if (triedIfeo && ifeoExitCode == 6)
+                    {
+                        AppendLog(_txtApplyLog, Strings.T("a2.log_ifeo_conflict"));
+                        ShowManualGuideCard();
+                    }
+                    else if (triedIfeo && ifeoExitCode != 0)
+                    {
+                        AppendLog(_txtApplyLog, Strings.F("a2.log_ifeo_fail", ifeoExitCode));
+                        _pnlUacRetryCard.Visible = true;
                     }
                     else
                     {
-                        _diag = resultDiag;
-                        _pbInstall.Value = 100;
-                        _installDone = true;
-                        _btnBack.Enabled = true;
-                        _btnNext.Enabled = true;
-                        UpdateInstallResultCards();
+                        ShowManualGuideCard();
                     }
                 });
             });
@@ -1331,43 +1614,183 @@ namespace EdgeRedirectorSetup
             worker.Start();
         }
 
-        private void UpdateInstallResultCards()
+        private void ExecuteEdgeReinstallThenSetup()
         {
-            string targetName = GetFriendlyTargetBrowserName();
-            if (_diag.ProtocolRedirectActive)
+            if (!ValidateAndCaptureBrowserConfig())
             {
-                _pollTimer.Stop();
-                _pnlManualGuide.Visible = false;
-                _pnlAdvancedIfeo.Visible = false;
-                _pnlLockoutCard.Visible = false;
-                _lblAutoSuccessText.Text = Strings.F("w4.ok_body", targetName);
-                _pnlAutoSuccess.Visible = true;
+                return;
             }
-            else if (_diag.EdgeRemovedLockout)
+            _lastApplyReplaceChecked = true;
+            _lastApplyProtocolOnly = false;
+            ShowPage(WizardPage.AutoApply);
+
+            _operationRunning = true;
+            _lblA2Heading.Text = Strings.T("a2.heading_running");
+            _pbApply.Value = 15;
+            _txtApplyLog.Clear();
+            HideApplyCards();
+            UpdateFooterButtons(WizardPage.AutoApply);
+
+            string wingetExe = _wingetPath;
+            System.Threading.Thread worker = new System.Threading.Thread(delegate()
             {
+                int exitCode = -1;
+                bool missing = string.IsNullOrEmpty(wingetExe) || !File.Exists(wingetExe);
+
+                if (!missing)
+                {
+                    SafeInvoke(delegate { AppendLog(_txtApplyLog, Strings.T("a2.log_winget_start")); });
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = wingetExe;
+                        psi.Arguments = "install --id Microsoft.Edge --exact --source winget --accept-package-agreements --accept-source-agreements";
+                        psi.UseShellExecute = false;
+                        psi.CreateNoWindow = false;
+                        using (Process proc = Process.Start(psi))
+                        {
+                            if (proc != null)
+                            {
+                                proc.WaitForExit();
+                                exitCode = proc.ExitCode;
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        exitCode = -1;
+                    }
+                }
+
+                DiagnosticInfo fresh = RegistryManager.Diagnose();
+                SafeInvoke(delegate
+                {
+                    _diag = fresh;
+                    _effectiveScenario = fresh.Scenario;
+                    if (missing)
+                    {
+                        _operationRunning = false;
+                        _pbApply.Value = 0;
+                        _lblA2Heading.Text = Strings.T("a2.heading_action");
+                        AppendLog(_txtApplyLog, Strings.T("a2.log_winget_missing"));
+                        _pnlWingetFailCard.Visible = true;
+                        UpdateFooterButtons(WizardPage.AutoApply);
+                        return;
+                    }
+
+                    if (fresh.EdgeInstalled)
+                    {
+                        AppendLog(_txtApplyLog, Strings.T("a2.log_winget_ok"));
+                        _pbApply.Value = 45;
+                        ExecuteOneClickSetup();
+                        return;
+                    }
+
+                    _operationRunning = false;
+                    _pbApply.Value = 0;
+                    _lblA2Heading.Text = Strings.T("a2.heading_action");
+                    AppendLog(_txtApplyLog, Strings.F("a2.log_winget_fail", exitCode));
+                    _pnlWingetFailCard.Visible = true;
+                    UpdateFooterButtons(WizardPage.AutoApply);
+                });
+            });
+            worker.IsBackground = true;
+            worker.Start();
+        }
+
+        private void OnUacRetryClick(object sender, EventArgs e)
+        {
+            _lastApplyProtocolOnly = false;
+            _lastApplyReplaceChecked = true;
+            ExecuteOneClickSetup();
+        }
+
+        private void OnShowManualGuideClick(object sender, EventArgs e)
+        {
+            HideApplyCards();
+            ShowManualGuideCard();
+        }
+
+        private void ShowManualGuideCard()
+        {
+            _pnlManualGuideCard.Visible = true;
+            _btnManualIfeo.Visible = _diag.EdgeInstalled;
+            _lblManualStatus.Text = _settingsOpened ? Strings.T("a2.opened_settings") : Strings.T("a2.waiting");
+            _pollTimer.Start();
+        }
+
+        private void HideApplyCards()
+        {
+            _pnlUacRetryCard.Visible = false;
+            _pnlWingetFailCard.Visible = false;
+            _pnlManualGuideCard.Visible = false;
+        }
+
+        private void OnPollAssociation(object sender, EventArgs e)
+        {
+            DiagnosticInfo fresh = RegistryManager.Diagnose();
+            if (fresh.ProtocolRedirectActive)
+            {
+                _diag = fresh;
+                _effectiveScenario = fresh.Scenario;
                 _pollTimer.Stop();
-                _pnlAutoSuccess.Visible = false;
-                _pnlManualGuide.Visible = false;
-                _pnlAdvancedIfeo.Visible = false;
-                _lblLockoutTitle.Text = Strings.T("w4.lockout_title");
-                _lblLockoutBody.Text = Strings.F("w4.lockout_body", targetName);
-                _pnlLockoutCard.Visible = true;
+                AppendLog(_txtApplyLog, Strings.T("a2.auto_detected"));
+                ShowPage(WizardPage.Finish);
+            }
+        }
+
+        private void OnLockoutWingetClick(object sender, EventArgs e)
+        {
+            ExecuteEdgeReinstallThenSetup();
+        }
+
+        private void OnWingetRecheckClick(object sender, EventArgs e)
+        {
+            _diag = RegistryManager.Diagnose();
+            _effectiveScenario = _diag.Scenario;
+            if (_diag.EdgeInstalled)
+            {
+                ExecuteOneClickSetup();
             }
             else
             {
-                _pnlAutoSuccess.Visible = false;
-                _pnlLockoutCard.Visible = false;
-                _pnlManualGuide.Visible = true;
-                _pnlAdvancedIfeo.Visible = _diag.EdgeInstalled;
-                // Auto-expand IFEO option when Edge is installed so non-EEA users immediately see the working button.
-                if (_diag.EdgeInstalled && !_ifeoExpanded)
+                ShowLocalizedDialog(Strings.T("scn.lockout.body"), Strings.T("scn.lockout.title"), false, SystemIcons.Information);
+            }
+        }
+
+        private void OnRecheckClick(object sender, EventArgs e)
+        {
+            _diag = RegistryManager.Diagnose();
+            _browsers = BrowserResolver.EnumerateInstalledBrowsers();
+            _wingetPath = SetupEngine.FindWingetExePath();
+            _effectiveScenario = _diag.Scenario;
+            PopulateBrowserDropdown(false);
+            UpdateSmartScenarioUi();
+            UpdateFooterButtons(_currentPage);
+        }
+
+        private void OnBrowseBrowserClick(object sender, EventArgs e)
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Title = Strings.T("w2.browse_title");
+                ofd.Filter = Strings.T("w2.browse_filter");
+                ofd.CheckFileExists = true;
+                if (ofd.ShowDialog(this) == DialogResult.OK)
                 {
-                    _ifeoExpanded = true;
-                    _pnlIfeoBody.Visible = true;
-                    UpdateIfeoToggleText();
+                    string chosen = BrowserResolver.NormalizePathSafe(ofd.FileName);
+                    if (BrowserResolver.IsBlockedTarget(chosen, null))
+                    {
+                        ShowLocalizedDialog(Strings.T("w2.blocked_msg"), Strings.T("w2.blocked_title"), false, SystemIcons.Warning);
+                        return;
+                    }
+                    _customBrowsedPath = chosen;
+                    _config.Mode = "custom";
+                    _config.CustomBrowserPath = chosen;
+                    PopulateBrowserDropdown(true);
+                    UpdateSmartScenarioUi();
+                    UpdateFooterButtons(_currentPage);
                 }
-                _lblManualStatus.Text = _settingsOpened ? Strings.T("w4.opened_settings") : Strings.T("w4.waiting");
-                _pollTimer.Start();
             }
         }
 
@@ -1376,7 +1799,16 @@ namespace EdgeRedirectorSetup
             string err;
             if (!BrowserResolver.LaunchUrl("https://www.microsoft.com/edge", _config, out err))
             {
-                ShowLocalizedDialog(Strings.T("w4.edge_open_fail"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
+                ShowLocalizedDialog(Strings.T("s1.edge_open_fail"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
+            }
+        }
+
+        private void OnDownloadChromeClick(object sender, EventArgs e)
+        {
+            string err;
+            if (!BrowserResolver.LaunchUrl("https://www.google.com/chrome", _config, out err))
+            {
+                ShowLocalizedDialog(Strings.T("s1.chrome_open_fail"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
             }
         }
 
@@ -1393,22 +1825,11 @@ namespace EdgeRedirectorSetup
             }
             catch
             {
-                ShowLocalizedDialog(Strings.T("w4.settings_fail"), Strings.T("w4.settings_fail_title"), false, SystemIcons.Information);
+                ShowLocalizedDialog(Strings.T("a2.settings_fail"), Strings.T("a2.settings_fail_title"), false, SystemIcons.Information);
             }
         }
 
-        private void OnPollAssociation(object sender, EventArgs e)
-        {
-            DiagnosticInfo fresh = RegistryManager.Diagnose();
-            if (fresh.ProtocolRedirectActive)
-            {
-                _diag = fresh;
-                UpdateInstallResultCards();
-                AppendLog(_txtInstallLog, Strings.T("w4.auto_detected"));
-            }
-        }
-
-        private void OnOpenDefaultApps(object sender, EventArgs e)
+        private void OnOpenDefaultAppsClick(object sender, EventArgs e)
         {
             bool opened = false;
             string[] uris = new string[]
@@ -1435,135 +1856,47 @@ namespace EdgeRedirectorSetup
             if (opened)
             {
                 _settingsOpened = true;
-                _lblManualStatus.Text = Strings.T("w4.opened_settings");
+                _lblManualStatus.Text = Strings.T("a2.opened_settings");
             }
             else
             {
-                ShowLocalizedDialog(
-                    Strings.T("w4.settings_fail"),
-                    Strings.T("w4.settings_fail_title"),
-                    false,
-                    SystemIcons.Information);
+                ShowLocalizedDialog(Strings.T("a2.settings_fail"), Strings.T("a2.settings_fail_title"), false, SystemIcons.Information);
             }
         }
 
-        private void OnApplyIfeoClick(object sender, EventArgs e)
+        private void OnCopyAppNameClick(object sender, EventArgs e)
         {
-            _diag = RegistryManager.Diagnose();
-            if (_diag.IfeoStatus == IfeoState.Conflict)
+            try
             {
-                ShowLocalizedDialog(
-                    Strings.F("w4.ifeo_conflict_msg", RegistryManager.FormatIfeoConflictDetail(_diag)),
-                    Strings.T("w4.ifeo_conflict_title"),
-                    false,
-                    SystemIcons.Information);
-                return;
+                Clipboard.SetText(RegistryManager.AppName);
+                _copiedClicked = true;
+                _btnCopyAppName.Text = Strings.T("btn.copied");
             }
-
-            _operationRunning = true;
-            _btnApplyIfeo.Enabled = false;
-            _btnCancel.Enabled = false;
-
-            string selfExe = Process.GetCurrentProcess().MainModule.FileName;
-            string currentLang = Strings.CurrentLanguage;
-            System.Threading.Thread worker = new System.Threading.Thread(delegate()
+            catch
             {
-                int exitCode = -1;
-                bool canceled = false;
-                try
-                {
-                    ProcessStartInfo psi = new ProcessStartInfo();
-                    psi.FileName = selfExe;
-                    psi.Arguments = "/ifeo-apply /lang " + currentLang;
-                    psi.UseShellExecute = true;
-                    psi.Verb = "runas";
-                    Process proc = Process.Start(psi);
-                    if (proc != null)
-                    {
-                        proc.WaitForExit();
-                        exitCode = proc.ExitCode;
-                    }
-                }
-                catch
-                {
-                    canceled = true;
-                }
-
-                SafeInvoke(delegate
-                {
-                    _operationRunning = false;
-                    _btnApplyIfeo.Enabled = true;
-                    _btnCancel.Enabled = true;
-
-                    if (canceled)
-                    {
-                        AppendLog(_txtInstallLog, Strings.T("w4.ifeo_canceled"));
-                    }
-                    else if (exitCode == 0)
-                    {
-                        _diag = RegistryManager.Diagnose();
-                        UpdateInstallResultCards();
-                        AppendLog(_txtInstallLog, Strings.T("w4.ifeo_ok_log"));
-                        ShowLocalizedDialog(Strings.T("w4.ifeo_ok_msg"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
-                    }
-                    else if (exitCode == 6)
-                    {
-                        ShowLocalizedDialog(Strings.T("w4.ifeo_conflict_code6"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
-                    }
-                    else
-                    {
-                        ShowLocalizedDialog(Strings.F("w4.ifeo_fail_msg", exitCode), Strings.T("uninstall.info_title"), false, SystemIcons.Warning);
-                    }
-                });
-            });
-            worker.IsBackground = true;
-            worker.Start();
-        }
-
-        private void UpdateFinishLabels()
-        {
-            string target = GetFriendlyTargetBrowserName();
-            if (_diag.ProtocolRedirectActive)
-            {
-                _lblFinishStatus.Text = Strings.F("w5.status_ok", target);
-                _lblFinishStatus.ForeColor = Color.FromArgb(24, 96, 48);
             }
-            else
-            {
-                _lblFinishStatus.Text = Strings.T("w5.status_pending");
-                _lblFinishStatus.ForeColor = WarnText;
-            }
-
-            _lblTestExpect.Text = Strings.F("w5.test_expect", target);
         }
 
         private void OnRunTestClick(object sender, EventArgs e)
         {
             _diag = RegistryManager.Diagnose();
-            UpdateFinishLabels();
+            if (_currentPage == WizardPage.Finish)
+            {
+                UpdateFinishLabels();
+            }
 
             if (!_diag.ProtocolRedirectActive)
             {
                 if (_diag.EdgeRemovedLockout)
                 {
-                    ShowLocalizedDialog(
-                        Strings.T("w5.test_edge_removed_lockout"),
-                        Strings.T("w5.test_fail_title"),
-                        false,
-                        SystemIcons.Information);
+                    ShowLocalizedDialog(Strings.T("w5.test_edge_removed_lockout"), Strings.T("w5.test_fail_title"), false, SystemIcons.Information);
                     return;
                 }
-                DialogResult openNow = ShowLocalizedDialog(
-                    Strings.T("w5.test_not_connected"),
-                    Strings.T("w5.test_fail_title"),
-                    true,
-                    SystemIcons.Information);
-                if (openNow == DialogResult.Yes)
+                DialogResult goBack = ShowLocalizedDialog(Strings.T("w5.test_not_connected"), Strings.T("w5.test_fail_title"), true, SystemIcons.Information);
+                if (goBack == DialogResult.Yes)
                 {
-                    _installDone = true;
-                    ShowPage(WizardPage.InstallAndVerify);
-                    UpdateInstallResultCards();
-                    OnOpenDefaultApps(this, EventArgs.Empty);
+                    _effectiveScenario = _diag.Scenario;
+                    ShowPage(WizardPage.SmartSetup);
                 }
                 return;
             }
@@ -1579,12 +1912,92 @@ namespace EdgeRedirectorSetup
             }
             catch (Exception ex)
             {
-                ShowLocalizedDialog(
-                    Strings.F("w5.test_fail", FormatExceptionForUser(ex)),
-                    Strings.T("w5.test_fail_title"),
-                    false,
-                    SystemIcons.Information);
+                ShowLocalizedDialog(Strings.F("w5.test_fail", FormatExceptionForUser(ex)), Strings.T("w5.test_fail_title"), false, SystemIcons.Information);
             }
+        }
+
+        private void OnRemoveClick(object sender, EventArgs e)
+        {
+            DialogResult confirm = ShowLocalizedDialog(Strings.T("maint.confirm_msg"), Strings.T("maint.confirm_title"), true, SystemIcons.Question);
+            if (confirm != DialogResult.Yes)
+            {
+                return;
+            }
+
+            ShowPage(WizardPage.UninstallProgress);
+            _operationRunning = true;
+            _uninstallDone = false;
+            _uninstallExitCode = 0;
+            _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
+            _pbUninstall.Value = 30;
+            _txtUninstallLog.Clear();
+            UpdateFooterButtons(WizardPage.UninstallProgress);
+
+            System.Threading.Thread worker = new System.Threading.Thread(delegate()
+            {
+                int exitCode = 0;
+                try
+                {
+                    exitCode = SetupEngine.Uninstall(false, delegate(string msg)
+                    {
+                        SafeInvoke(delegate { AppendLog(_txtUninstallLog, msg); });
+                    });
+                }
+                catch (Exception ex)
+                {
+                    exitCode = 1;
+                    SafeInvoke(delegate { AppendLog(_txtUninstallLog, FormatExceptionForUser(ex)); });
+                }
+
+                SafeInvoke(delegate
+                {
+                    _operationRunning = false;
+                    _uninstallExitCode = exitCode;
+                    _pbUninstall.Value = (exitCode == 0) ? 100 : 0;
+                    _uninstallDone = (exitCode == 0);
+                    _lblUninstallTitle.Text = Strings.T(_uninstallDone ? "uninst.heading_done" : "uninst.heading_fail");
+                    if (!_uninstallDone)
+                    {
+                        AppendLog(_txtUninstallLog, Strings.F("uninst.fail_log", exitCode));
+                    }
+                    UpdateFooterButtons(WizardPage.UninstallProgress);
+                });
+            });
+            worker.IsBackground = true;
+            worker.Start();
+        }
+
+        private string GetFriendlyTargetBrowserName()
+        {
+            BrowserChoiceItem sel = _cbBrowsers != null ? (_cbBrowsers.SelectedItem as BrowserChoiceItem) : null;
+            if (sel != null && !sel.IsAuto && !string.IsNullOrWhiteSpace(sel.FriendlyName))
+            {
+                return sel.FriendlyName;
+            }
+            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !_diag.DefaultBrowser.IsSelf &&
+                !string.IsNullOrWhiteSpace(_diag.DefaultBrowser.DisplayName))
+            {
+                return _diag.DefaultBrowser.DisplayName;
+            }
+            BrowserInfo best = BrowserResolver.SelectBestFallbackBrowser(_browsers);
+            if (best != null)
+            {
+                return best.ToString();
+            }
+            return Strings.T("browser.default_fallback");
+        }
+
+        private string GetActiveMethodLabel()
+        {
+            if (string.Equals(_diag.ActiveMethod, "ifeo", StringComparison.OrdinalIgnoreCase))
+            {
+                return Strings.T("method.ifeo");
+            }
+            if (string.Equals(_diag.ActiveMethod, "protocol", StringComparison.OrdinalIgnoreCase))
+            {
+                return Strings.T("method.protocol");
+            }
+            return Strings.T("method.none");
         }
 
         private string FormatExceptionForUser(Exception ex)
@@ -1640,7 +2053,6 @@ namespace EdgeRedirectorSetup
                 dlg.Icon = _appIcon;
             }
 
-            // Use explicit DPI ratio so we NEVER double-scale measured height at 125%/150%/200% DPI.
             float scale = (DeviceDpi > 0) ? (DeviceDpi / 96.0f) : 1.0f;
             int padX = (int)Math.Round(24 * scale);
             int padY = (int)Math.Round(22 * scale);
@@ -1748,284 +2160,245 @@ namespace EdgeRedirectorSetup
             {
                 if (pbIcon.Image != null)
                 {
-                    Image img = pbIcon.Image;
+                    pbIcon.Image.Dispose();
                     pbIcon.Image = null;
-                    img.Dispose();
                 }
                 dlgFont.Dispose();
             };
+
             return dlg;
         }
 
-        private void ExecuteUninstall()
+        private void AppendLog(TextBox box, string line)
         {
-            _uninstallDone = false;
-            _uninstallExitCode = 0;
-            _operationRunning = true;
-            _btnNext.Enabled = false;
-            _txtUninstallLog.Clear();
-            _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
-            _pbUninstall.Value = 25;
-
-            System.Threading.Thread worker = new System.Threading.Thread(delegate()
+            if (box == null || box.IsDisposed)
             {
-                int code = SetupEngine.Uninstall(false, delegate(string msg)
-                {
-                    SafeInvoke(delegate { AppendLog(_txtUninstallLog, msg); });
-                });
-
-                SafeInvoke(delegate
-                {
-                    _operationRunning = false;
-                    _uninstallExitCode = code;
-                    if (code == 0)
-                    {
-                        _pbUninstall.Value = 100;
-                        _lblUninstallTitle.Text = Strings.T("uninst.heading_done");
-                        _uninstallDone = true;
-                        _btnNext.Enabled = true;
-                    }
-                    else
-                    {
-                        _pbUninstall.Value = 0;
-                        _lblUninstallTitle.Text = Strings.T("uninst.heading_fail");
-                        AppendLog(_txtUninstallLog, Strings.F("uninst.fail_log", code));
-                        _btnNext.Enabled = true;
-                    }
-                });
-            });
-            worker.IsBackground = true;
-            worker.Start();
-        }
-
-        private string GetFriendlyTargetBrowserName()
-        {
-            string resolvedExe = BrowserResolver.ResolveTargetExe(_config);
-            if (!string.IsNullOrEmpty(resolvedExe))
-            {
-                return BrowserResolver.GetFriendlyNameForPath(resolvedExe);
+                return;
             }
-
-            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !string.IsNullOrEmpty(_diag.DefaultBrowser.DisplayName))
+            if (box.TextLength > 0)
             {
-                return _diag.DefaultBrowser.DisplayName;
+                box.AppendText(Environment.NewLine);
             }
-
-            if (_browsers.Count > 0)
-            {
-                return _browsers[0].DisplayName;
-            }
-
-            return Strings.T("browser.default_fallback");
+            box.AppendText(line);
         }
 
         private void SafeInvoke(Action action)
         {
-            if (IsDisposed || !IsHandleCreated)
+            if (IsDisposed)
             {
                 return;
             }
-            try
+            if (InvokeRequired)
             {
-                BeginInvoke(action);
+                try
+                {
+                    BeginInvoke(action);
+                }
+                catch
+                {
+                }
             }
-            catch
+            else
             {
+                action();
             }
         }
 
         private Label MakeLabel(string text, int x, int y, int w, int h, Color color)
         {
             Label lbl = new Label();
-            lbl.UseMnemonic = false;
-            lbl.AutoSize = false;
             lbl.Text = text;
-            lbl.ForeColor = color;
             lbl.Bounds = new Rectangle(x, y, w, h);
+            lbl.ForeColor = color;
+            lbl.BackColor = Color.Transparent;
+            lbl.UseMnemonic = false;
             return lbl;
-        }
-
-        private Label AddHeading(Control parent, string text, int x, int y, int w)
-        {
-            Label lbl = MakeLabel(text, x, y, w, 32, TextPrimary);
-            lbl.Font = new Font("Malgun Gothic", 13.5f, FontStyle.Bold, GraphicsUnit.Point);
-            parent.Controls.Add(lbl);
-            return lbl;
-        }
-
-        private Label AddBody(Control parent, string text, int x, int y, int w, int h, Color color)
-        {
-            Label lbl = MakeLabel(text, x, y, w, h, color);
-            parent.Controls.Add(lbl);
-            return lbl;
-        }
-
-        private void AddStatusRow(Control parent, int y, out Label lblKey, out Label lblVal)
-        {
-            lblKey = MakeLabel("", 18, y, 140, 38, TextMuted);
-            lblKey.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
-            parent.Controls.Add(lblKey);
-
-            lblVal = MakeLabel("", 164, y, 366, 44, TextPrimary);
-            parent.Controls.Add(lblVal);
-        }
-
-        private Panel MakeCard(int x, int y, int w, int h, Color bg, Color border)
-        {
-            Panel card = new Panel();
-            card.Bounds = new Rectangle(x, y, w, h);
-            card.BackColor = bg;
-            card.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen pen = new Pen(border, 1))
-                {
-                    e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-                }
-            };
-            return card;
         }
 
         private Button MakeButton(string text, int x, int y, int w, int h, bool primary)
         {
             Button btn = new Button();
-            btn.UseMnemonic = false;
             btn.Text = text;
             btn.Bounds = new Rectangle(x, y, w, h);
             btn.FlatStyle = FlatStyle.Flat;
+            btn.UseMnemonic = false;
+            btn.Cursor = Cursors.Hand;
             if (primary)
             {
                 btn.BackColor = AccentBlue;
                 btn.ForeColor = Color.White;
-                btn.FlatAppearance.BorderSize = 0;
+                btn.FlatAppearance.BorderColor = AccentBlue;
+                btn.FlatAppearance.BorderSize = 1;
+                btn.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
             }
             else
             {
                 btn.BackColor = Color.White;
                 btn.ForeColor = TextPrimary;
-                btn.FlatAppearance.BorderColor = BorderGray;
+                btn.FlatAppearance.BorderColor = Color.FromArgb(196, 202, 212);
                 btn.FlatAppearance.BorderSize = 1;
+                btn.Font = new Font("Malgun Gothic", 9.1f, FontStyle.Regular, GraphicsUnit.Point);
             }
             return btn;
         }
 
-        private static void AppendLog(TextBox box, string line)
+        private Panel MakeCard(int x, int y, int w, int h, Color bg, Color border)
         {
-            if (box.TextLength > 0)
+            Panel panel = new Panel();
+            panel.Bounds = new Rectangle(x, y, w, h);
+            panel.BackColor = bg;
+            panel.Tag = border;
+            panel.Paint += delegate(object s, PaintEventArgs e)
             {
-                box.AppendText(Environment.NewLine);
-            }
-            box.AppendText("• " + line);
+                Color b = (panel.Tag is Color) ? (Color)panel.Tag : BorderGray;
+                using (Pen pen = new Pen(b, 1))
+                {
+                    e.Graphics.DrawRectangle(pen, 0, 0, panel.Width - 1, panel.Height - 1);
+                }
+            };
+            return panel;
         }
 
-#if UI_QA
+        private void SetCardColors(Panel panel, Color bg, Color border)
+        {
+            panel.BackColor = bg;
+            panel.Tag = border;
+            panel.Invalidate();
+        }
+
+        // ==================== QA Inspection Hooks ====================
+        public Panel QaFooter { get { return _footer; } }
+        public FlowLayoutPanel QaFooterButtons { get { return _footerButtons; } }
+
         public void QaSetLanguage(string lang)
         {
             _suppressLangEvent = true;
             Strings.CurrentLanguage = lang;
-            _config.Language = lang;
             _cbLang.SelectedIndex = string.Equals(lang, "ko", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             _suppressLangEvent = false;
             ApplyLanguage();
         }
 
-        public void QaShowScreen(string screenName)
+        public Form QaCreateSampleDialog(string msgKey, string titleKey, bool isQuestion)
         {
-            if (screenName == "welcome")
+            return CreateLocalizedDialog(Strings.T(msgKey), Strings.T(titleKey), isQuestion, SystemIcons.Information);
+        }
+
+        public void QaSanitizeWelcomeForDocs()
+        {
+            _qaConflictOverride = string.Empty;
+            _diag.IfeoStatus = IfeoState.None;
+            _diag.IfeoConflictDetail = string.Empty;
+            _diag.IfeoConflictErrorType = string.Empty;
+            _diag.EdgeInstalled = true;
+            _diag.DefaultBrowser = new BrowserInfo { DisplayName = "Google Chrome", ExePath = @"C:\Program Files\Google\Chrome\Application\chrome.exe", IsEdge = false, IsSelf = false };
+            _effectiveScenario = SetupScenario.ReadyOneClickIfeo;
+            PopulateBrowserDropdown(false);
+            UpdateSmartScenarioUi();
+        }
+
+        public void QaShowScreen(string name)
+        {
+            _operationRunning = false;
+            _uninstallDone = false;
+            _uninstallExitCode = 0;
+            _optsExpanded = false;
+            _pnlOpts.Visible = false;
+            _qaConflictOverride = string.Empty;
+
+            if (name == "smart_ready")
             {
-                ShowPage(WizardPage.Welcome);
+                _diag.EdgeInstalled = true;
+                _diag.IfeoStatus = IfeoState.None;
+                _diag.ProtocolRedirectActive = false;
+                _effectiveScenario = SetupScenario.ReadyOneClickIfeo;
+                _chkProtocolOnly.Checked = false;
+                ShowPage(WizardPage.SmartSetup);
             }
-            else if (screenName == "browser")
+            else if (name == "smart_conflict")
             {
-                _holoExpanded = true;
-                _holoPanel.Visible = true;
-                UpdateHoloToggleText();
-                ShowPage(WizardPage.BrowserSelect);
+                _diag.EdgeInstalled = true;
+                _diag.IfeoStatus = IfeoState.Conflict;
+                _diag.ProtocolRedirectActive = false;
+                _qaConflictOverride = "MSEdgeRedirect";
+                _chkReplaceConflict.Checked = true;
+                _chkProtocolOnly.Checked = false;
+                _effectiveScenario = SetupScenario.ConflictReplaceOneClick;
+                ShowPage(WizardPage.SmartSetup);
             }
-            else if (screenName == "summary")
+            else if (name == "smart_lockout")
             {
-                UpdateSummaryLabels();
-                ShowPage(WizardPage.Summary);
+                _diag.EdgeInstalled = false;
+                _diag.EdgeRemovedLockout = true;
+                _diag.ProtocolRedirectActive = false;
+                _effectiveScenario = SetupScenario.EdgeRemovedLockout;
+                ShowPage(WizardPage.SmartSetup);
             }
-            else if (screenName == "install_auto")
+            else if (name == "smart_nobrowser")
             {
-                _installDone = true;
-                _pbInstall.Value = 100;
-                _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_auto");
-                _pnlManualGuide.Visible = false;
-                _pnlAdvancedIfeo.Visible = false;
-                _diag.ProtocolPointsToUs = true;
+                _diag.EdgeInstalled = true;
+                _diag.ProtocolRedirectActive = false;
+                _effectiveScenario = SetupScenario.NoOtherBrowserInstalled;
+                ShowPage(WizardPage.SmartSetup);
+            }
+            else if (name == "smart_options")
+            {
+                _diag.EdgeInstalled = true;
+                _diag.IfeoStatus = IfeoState.None;
+                _diag.ProtocolRedirectActive = false;
+                _effectiveScenario = SetupScenario.ReadyOneClickIfeo;
+                _optsExpanded = true;
+                _pnlOpts.Visible = true;
+                UpdateOptsToggleText();
+                ShowPage(WizardPage.SmartSetup);
+            }
+            else if (name == "apply_uac_retry")
+            {
+                _pbApply.Value = 100;
+                _lblA2Heading.Text = Strings.T("a2.heading_action");
+                _txtApplyLog.Text = Strings.T("a2.log_start") + Environment.NewLine + Strings.T("a2.log_ifeo_canceled");
+                HideApplyCards();
+                _pnlUacRetryCard.Visible = true;
+                ShowPage(WizardPage.AutoApply);
+            }
+            else if (name == "apply_manual")
+            {
+                _diag.EdgeInstalled = true;
+                _pbApply.Value = 100;
+                _lblA2Heading.Text = Strings.T("a2.heading_action");
+                _txtApplyLog.Text = Strings.T("eng.done_manual");
+                HideApplyCards();
+                ShowManualGuideCard();
+                ShowPage(WizardPage.AutoApply);
+            }
+            else if (name == "finish")
+            {
                 _diag.ProtocolRedirectActive = true;
-                _lblAutoSuccessText.Text = Strings.F("w4.ok_body", GetFriendlyTargetBrowserName());
-                _pnlAutoSuccess.Visible = true;
-                ShowPage(WizardPage.InstallAndVerify);
-            }
-            else if (screenName == "install_manual")
-            {
-                _installDone = true;
-                _pbInstall.Value = 100;
-                _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_manual");
-                _pnlAutoSuccess.Visible = false;
-                _pnlLockoutCard.Visible = false;
-                _pnlManualGuide.Visible = true;
-                _pnlAdvancedIfeo.Visible = true;
-                _ifeoExpanded = true;
-                _pnlIfeoBody.Visible = true;
-                UpdateIfeoToggleText();
-                ShowPage(WizardPage.InstallAndVerify);
-            }
-            else if (screenName == "install_lockout")
-            {
-                _installDone = true;
-                _pbInstall.Value = 100;
-                _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_manual");
-                _pnlAutoSuccess.Visible = false;
-                _pnlManualGuide.Visible = false;
-                _pnlAdvancedIfeo.Visible = false;
-                _lblLockoutTitle.Text = Strings.T("w4.lockout_title");
-                _lblLockoutBody.Text = Strings.F("w4.lockout_body", GetFriendlyTargetBrowserName());
-                _pnlLockoutCard.Visible = true;
-                ShowPage(WizardPage.InstallAndVerify);
-            }
-            else if (screenName == "finish")
-            {
-                _diag.ProtocolPointsToUs = true;
-                _diag.ProtocolRedirectActive = true;
+                _diag.ActiveMethod = "ifeo";
                 ShowPage(WizardPage.Finish);
-                _diag.ProtocolPointsToUs = true;
                 _diag.ProtocolRedirectActive = true;
+                _diag.ActiveMethod = "ifeo";
                 UpdateFinishLabels();
             }
-            else if (screenName == "maintenance")
+            else if (name == "maintenance")
             {
+                _diag.IsInstalled = true;
+                _diag.ProtocolRedirectActive = true;
+                _diag.ActiveMethod = "ifeo";
                 ShowPage(WizardPage.Maintenance);
+                _diag.IsInstalled = true;
+                _diag.ProtocolRedirectActive = true;
+                _diag.ActiveMethod = "ifeo";
+                UpdateMaintenanceLabels();
             }
-            else if (screenName == "uninstall")
+            else if (name == "uninstall")
             {
                 _uninstallDone = true;
                 _pbUninstall.Value = 100;
                 _lblUninstallTitle.Text = Strings.T("uninst.heading_done");
-                _txtUninstallLog.Text = "• " + Strings.T("eng.unregistering") + Environment.NewLine + "• " + Strings.T("eng.removed_all");
+                _txtUninstallLog.Text = Strings.T("eng.removed_all");
                 ShowPage(WizardPage.UninstallProgress);
             }
         }
-
-        public Panel QaFooter { get { return _footer; } }
-        public FlowLayoutPanel QaFooterButtons { get { return _footerButtons; } }
-        public void QaSanitizeWelcomeForDocs()
-        {
-            _diag.EdgeInstalled = false;
-            _diag.ProtocolPointsToUs = false;
-            _diag.ProtocolRedirectActive = false;
-            _diag.NeedsDefaultAppsConfirmation = false;
-            _diag.IfeoStatus = IfeoState.None;
-            _diag.IfeoConflictDetail = string.Empty;
-            _diag.IfeoConflictErrorType = string.Empty;
-            ApplyLanguage();
-        }
-        public Form QaCreateSampleDialog(string messageKey, string titleKey, bool isQuestion)
-        {
-            return CreateLocalizedDialog(Strings.T(messageKey), Strings.T(titleKey), isQuestion, SystemIcons.Information);
-        }
-#endif
     }
 }

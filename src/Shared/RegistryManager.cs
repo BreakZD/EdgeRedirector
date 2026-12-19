@@ -15,6 +15,16 @@ namespace EdgeRedirector.Shared
         Conflict
     }
 
+    public enum SetupScenario
+    {
+        AlreadyActive,
+        NoOtherBrowserInstalled,
+        EdgeRemovedLockout,
+        ConflictReplaceOneClick,
+        ReadyOneClickIfeo,
+        DirectProtocolReady
+    }
+
     public sealed class DiagnosticInfo
     {
         public bool IsInstalled { get; set; }
@@ -39,6 +49,9 @@ namespace EdgeRedirector.Shared
         public string IfeoConflictErrorType { get; set; }
         public bool HolographicEnabled { get; set; }
         public string InstalledVersion { get; set; }
+        public SetupScenario Scenario { get; set; }
+        public string ActiveMethod { get; set; }
+        public int InstalledNonEdgeBrowserCount { get; set; }
     }
 
     public static class RegistryManager
@@ -255,7 +268,61 @@ namespace EdgeRedirector.Shared
             info.ProtocolRedirectActive = info.ProtocolPointsToUs || (info.IfeoStatus == IfeoState.Ours);
             info.EdgeRemovedLockout = !info.EdgeInstalled && !info.ProtocolRedirectActive && IsBridgeableEdgeProgId(activeEdgeProgId);
             info.NeedsDefaultAppsConfirmation = info.IsInstalled && !info.ProtocolRedirectActive && !info.EdgeRemovedLockout;
+
+            if (info.IfeoStatus == IfeoState.Ours)
+            {
+                info.ActiveMethod = "ifeo";
+            }
+            else if (info.ProtocolPointsToUs)
+            {
+                info.ActiveMethod = "protocol";
+            }
+            else
+            {
+                info.ActiveMethod = "none";
+            }
+
+            List<BrowserInfo> nonEdgeBrowsers = BrowserResolver.EnumerateInstalledBrowsers();
+            info.InstalledNonEdgeBrowserCount = (nonEdgeBrowsers != null) ? nonEdgeBrowsers.Count : 0;
+            info.Scenario = ClassifyScenario(
+                info.IsInstalled,
+                info.ProtocolRedirectActive,
+                info.EdgeInstalled,
+                info.EdgeRemovedLockout,
+                info.IfeoStatus,
+                info.InstalledNonEdgeBrowserCount);
             return info;
+        }
+
+        public static SetupScenario ClassifyScenario(
+            bool isInstalled,
+            bool protocolRedirectActive,
+            bool edgeInstalled,
+            bool edgeRemovedLockout,
+            IfeoState ifeoStatus,
+            int nonEdgeBrowserCount)
+        {
+            if (isInstalled && protocolRedirectActive)
+            {
+                return SetupScenario.AlreadyActive;
+            }
+            if (nonEdgeBrowserCount <= 0)
+            {
+                return SetupScenario.NoOtherBrowserInstalled;
+            }
+            if (!edgeInstalled && edgeRemovedLockout)
+            {
+                return SetupScenario.EdgeRemovedLockout;
+            }
+            if (edgeInstalled && ifeoStatus == IfeoState.Conflict)
+            {
+                return SetupScenario.ConflictReplaceOneClick;
+            }
+            if (edgeInstalled && !protocolRedirectActive)
+            {
+                return SetupScenario.ReadyOneClickIfeo;
+            }
+            return SetupScenario.DirectProtocolReady;
         }
 
         public static bool IsBridgeableEdgeProgId(string progId)
@@ -629,6 +696,11 @@ namespace EdgeRedirector.Shared
 
         public static int ApplyIfeoFromEmbeddedResource(Assembly setupAssembly, out string message)
         {
+            return ApplyIfeoFromEmbeddedResource(setupAssembly, false, out message);
+        }
+
+        public static int ApplyIfeoFromEmbeddedResource(Assembly setupAssembly, bool replaceConflict, out string message)
+        {
             message = string.Empty;
             if (!IsAdministrator())
             {
@@ -646,7 +718,7 @@ namespace EdgeRedirector.Shared
             bool hasOwned;
             string conflict;
             IfeoState state = InspectIfeo(out hasOwned, out conflict);
-            if (state == IfeoState.Conflict)
+            if (state == IfeoState.Conflict && !replaceConflict)
             {
                 message = "Third-party IFEO entry detected: " + conflict;
                 return 6;
@@ -696,6 +768,42 @@ namespace EdgeRedirector.Shared
                 using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
                 using (RegistryKey ifeoKey = hklm.CreateSubKey(IfeoEdgeKeyPath))
                 {
+                    if (replaceConflict)
+                    {
+                        // Remove conflicting root Debugger value if present.
+                        if (ifeoKey.GetValue("Debugger") != null)
+                        {
+                            ifeoKey.DeleteValue("Debugger", false);
+                        }
+
+                        // Remove ONLY conflicting subkeys (other than our own EdgeRedirector key) that register a Debugger.
+                        string[] existingSubKeys = ifeoKey.GetSubKeyNames();
+                        for (int i = 0; i < existingSubKeys.Length; i++)
+                        {
+                            string subName = existingSubKeys[i];
+                            if (string.Equals(subName, IfeoSubKeyName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+                            bool hasDebugger = false;
+                            using (RegistryKey otherSub = ifeoKey.OpenSubKey(subName, false))
+                            {
+                                if (otherSub != null)
+                                {
+                                    string dbgVal = otherSub.GetValue("Debugger") as string;
+                                    if (!string.IsNullOrWhiteSpace(dbgVal))
+                                    {
+                                        hasDebugger = true;
+                                    }
+                                }
+                            }
+                            if (hasDebugger)
+                            {
+                                ifeoKey.DeleteSubKeyTree(subName, false);
+                            }
+                        }
+                    }
+
                     ifeoKey.SetValue("UseFilter", 1, RegistryValueKind.DWord);
                     using (RegistryKey sub = ifeoKey.CreateSubKey(IfeoSubKeyName))
                     {
@@ -705,7 +813,9 @@ namespace EdgeRedirector.Shared
                     }
                 }
 
-                message = "IFEO applied for " + edgeExe;
+                message = replaceConflict
+                    ? ("IFEO replaced and applied for " + edgeExe)
+                    : ("IFEO applied for " + edgeExe);
                 return 0;
             }
             catch (UnauthorizedAccessException)

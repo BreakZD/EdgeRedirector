@@ -369,7 +369,80 @@ namespace EdgeRedirector.Shared
             AddKnownCandidate("Zen Browser", Path.Combine(programFiles, @"Zen Browser\zen.exe"), list, seen);
             AddKnownCandidate("Waterfox", Path.Combine(programFiles, @"Waterfox\waterfox.exe"), list, seen);
 
+            list.Sort(CompareBrowserPriority);
             return list;
+        }
+
+        public static int GetBrowserPriority(string exePath, string displayName)
+        {
+            string file = SafeGetFileName(exePath).ToLowerInvariant();
+            string name = (displayName ?? string.Empty).ToLowerInvariant();
+
+            if (file == "chrome.exe" || name.Contains("google chrome"))
+            {
+                return 1;
+            }
+            if (file == "firefox.exe" || name.Contains("firefox"))
+            {
+                return 2;
+            }
+            if (file == "brave.exe" || name.Contains("brave"))
+            {
+                return 3;
+            }
+            if (file == "whale.exe" || name.Contains("whale"))
+            {
+                return 4;
+            }
+            if (file == "vivaldi.exe" || name.Contains("vivaldi"))
+            {
+                return 5;
+            }
+            if (file == "opera.exe" || name.Contains("opera"))
+            {
+                return 6;
+            }
+            if (file == "arc.exe" || name.Contains("arc"))
+            {
+                return 7;
+            }
+            return 100;
+        }
+
+        private static int CompareBrowserPriority(BrowserInfo a, BrowserInfo b)
+        {
+            int pa = GetBrowserPriority(a != null ? a.ExePath : null, a != null ? a.DisplayName : null);
+            int pb = GetBrowserPriority(b != null ? b.ExePath : null, b != null ? b.DisplayName : null);
+            if (pa != pb)
+            {
+                return pa.CompareTo(pb);
+            }
+            string na = (a != null ? a.ToString() : string.Empty);
+            string nb = (b != null ? b.ToString() : string.Empty);
+            return string.Compare(na, nb, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static BrowserInfo SelectBestFallbackBrowser(List<BrowserInfo> installed)
+        {
+            if (installed == null || installed.Count == 0)
+            {
+                return null;
+            }
+
+            BrowserInfo best = null;
+            for (int i = 0; i < installed.Count; i++)
+            {
+                BrowserInfo cand = installed[i];
+                if (cand == null || string.IsNullOrWhiteSpace(cand.ExePath) || IsBlockedTarget(cand.ExePath, cand.ProgId))
+                {
+                    continue;
+                }
+                if (best == null || CompareBrowserPriority(cand, best) < 0)
+                {
+                    best = cand;
+                }
+            }
+            return best;
         }
 
         private static void ScanStartMenuInternet(RegistryHive hive, RegistryView view, string subKeyPath, List<BrowserInfo> list, HashSet<string> seen)
@@ -489,10 +562,10 @@ namespace EdgeRedirector.Shared
                 }
             }
 
-            List<BrowserInfo> installed = EnumerateInstalledBrowsers();
-            if (installed.Count > 0)
+            BrowserInfo best = SelectBestFallbackBrowser(EnumerateInstalledBrowsers());
+            if (best != null && !string.IsNullOrEmpty(best.ExePath))
             {
-                return installed[0].ExePath;
+                return best.ExePath;
             }
 
             return null;

@@ -35,12 +35,13 @@ namespace EdgeRedirector.UiQa
             string[] langs = new string[] { "en", "ko" };
             string[] screens = new string[]
             {
-                "welcome",
-                "browser",
-                "summary",
-                "install_auto",
-                "install_manual",
-                "install_lockout",
+                "smart_ready",
+                "smart_conflict",
+                "smart_lockout",
+                "smart_nobrowser",
+                "smart_options",
+                "apply_uac_retry",
+                "apply_manual",
                 "finish",
                 "maintenance",
                 "uninstall"
@@ -102,19 +103,19 @@ namespace EdgeRedirector.UiQa
                     form.QaSanitizeWelcomeForDocs();
 
                     form.QaSetLanguage("en");
-                    form.QaShowScreen("welcome");
+                    form.QaShowScreen("smart_ready");
                     form.PerformLayout(); form.Refresh(); Application.DoEvents();
                     CaptureForm(form, Path.Combine(docsShotDir, "01_welcome_en.png"));
 
                     form.QaSetLanguage("ko");
-                    form.QaShowScreen("welcome");
+                    form.QaShowScreen("smart_ready");
                     form.PerformLayout(); form.Refresh(); Application.DoEvents();
                     CaptureForm(form, Path.Combine(docsShotDir, "02_welcome_ko.png"));
 
                     form.QaSetLanguage("en");
-                    form.QaShowScreen("install_manual");
+                    form.QaShowScreen("smart_conflict");
                     form.PerformLayout(); form.Refresh(); Application.DoEvents();
-                    CaptureForm(form, Path.Combine(docsShotDir, "03_default_apps_guide_en.png"));
+                    CaptureForm(form, Path.Combine(docsShotDir, "03_conflict_auto_en.png"));
 
                     form.QaSetLanguage("en");
                     form.QaShowScreen("finish");

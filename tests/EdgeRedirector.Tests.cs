@@ -23,6 +23,7 @@ namespace EdgeRedirector.Tests
             TestEdgeRedirectorArgParsing();
             TestLocalizationStrings();
             TestBridgeAndLocalFileGuards();
+            TestSmartScenarioAndRanking();
 
             Console.WriteLine();
             Console.WriteLine("Result: " + _passed + " passed, " + _failed + " failed.");
@@ -343,13 +344,13 @@ namespace EdgeRedirector.Tests
             }
 
             AssertEqual("Default language is en", "en", Strings.CurrentLanguage);
-            string enTitle = Strings.T("w1.heading");
+            string enTitle = Strings.T("s1.heading");
             Strings.CurrentLanguage = "ko";
-            string koTitle = Strings.T("w1.heading");
+            string koTitle = Strings.T("s1.heading");
             Strings.CurrentLanguage = "invalid-lang";
             AssertEqual("Unknown language normalizes to en", "en", Strings.CurrentLanguage);
             AssertTrue("EN and KO strings differ", !string.Equals(enTitle, koTitle, StringComparison.Ordinal));
-            AssertEqual("English heading matches", "Welcome to EdgeRedirector Setup", enTitle);
+            AssertEqual("English heading matches", "1-Click Edge Link Redirect Setup", enTitle);
         }
 
         private static void TestBridgeAndLocalFileGuards()
@@ -360,6 +361,47 @@ namespace EdgeRedirector.Tests
             AssertTrue("ChromeHTML is NOT Edge ProgId", !RegistryManager.IsBridgeableEdgeProgId("ChromeHTML"));
             AssertTrue("EdgeRedirector.URL is NOT Edge ProgId", !RegistryManager.IsBridgeableEdgeProgId("EdgeRedirector.URL"));
             AssertTrue("Empty ProgId is NOT Edge ProgId", !RegistryManager.IsBridgeableEdgeProgId(""));
+        }
+
+        private static void TestSmartScenarioAndRanking()
+        {
+            Console.WriteLine("[Group] Smart 1-click scenario classification & browser ranking");
+
+            AssertTrue("IFEO passes through --from-installer",
+                UrlExtractor.ShouldPassThroughIfeo(new string[] { "--from-installer" }));
+
+            int pChrome = BrowserResolver.GetBrowserPriority(@"C:\Program Files\Google\Chrome\Application\chrome.exe", "Google Chrome");
+            int pFirefox = BrowserResolver.GetBrowserPriority(@"C:\Program Files\Mozilla Firefox\firefox.exe", "Mozilla Firefox");
+            int pBrave = BrowserResolver.GetBrowserPriority(@"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe", "Brave");
+            int pWhale = BrowserResolver.GetBrowserPriority(@"C:\Program Files\Naver\Naver Whale\Application\whale.exe", "Naver Whale");
+            int pOther = BrowserResolver.GetBrowserPriority(@"C:\Tools\MyBrowser\custom.exe", "Custom Browser");
+            AssertTrue("Ranking Chrome < Firefox", pChrome < pFirefox);
+            AssertTrue("Ranking Firefox < Brave", pFirefox < pBrave);
+            AssertTrue("Ranking Brave < Whale", pBrave < pWhale);
+            AssertTrue("Ranking Whale < Other", pWhale < pOther);
+
+            AssertTrue("Classify AlreadyActive",
+                RegistryManager.ClassifyScenario(true, true, true, false, IfeoState.Ours, 2) == SetupScenario.AlreadyActive);
+            AssertTrue("Classify NoOtherBrowserInstalled",
+                RegistryManager.ClassifyScenario(false, false, true, false, IfeoState.None, 0) == SetupScenario.NoOtherBrowserInstalled);
+            AssertTrue("Classify EdgeRemovedLockout",
+                RegistryManager.ClassifyScenario(false, false, false, true, IfeoState.None, 1) == SetupScenario.EdgeRemovedLockout);
+            AssertTrue("Classify ConflictReplaceOneClick",
+                RegistryManager.ClassifyScenario(false, false, true, false, IfeoState.Conflict, 1) == SetupScenario.ConflictReplaceOneClick);
+            AssertTrue("Classify ReadyOneClickIfeo",
+                RegistryManager.ClassifyScenario(false, false, true, false, IfeoState.None, 1) == SetupScenario.ReadyOneClickIfeo);
+            AssertTrue("Classify DirectProtocolReady",
+                RegistryManager.ClassifyScenario(false, false, false, false, IfeoState.None, 1) == SetupScenario.DirectProtocolReady);
+
+            DiagnosticInfo fakeDiag = new DiagnosticInfo();
+            ConfigStore smartCfg = EdgeRedirectorSetup.SetupEngine.BuildSmartConfig(fakeDiag, "", true, true, "en");
+            AssertEqual("BuildSmartConfig auto mode", "auto", smartCfg.Mode);
+            AssertEqual("BuildSmartConfig auto clears custom path", "", smartCfg.CustomBrowserPath);
+            AssertEqual("BuildSmartConfig lang en", "en", smartCfg.Language);
+            if (BrowserResolver.EnumerateInstalledBrowsers().Count > 0)
+            {
+                AssertTrue("BuildSmartConfig populates FallbackBrowserPath in auto mode", !string.IsNullOrEmpty(smartCfg.FallbackBrowserPath));
+            }
         }
 
         private static string SanitizeLabel(string s)

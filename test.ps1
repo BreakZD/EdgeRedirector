@@ -26,6 +26,7 @@ $testSources = @(
     (Join-Path $root 'src\Shared\ConfigStore.cs'),
     (Join-Path $root 'src\Shared\BrowserResolver.cs'),
     (Join-Path $root 'src\Shared\RegistryManager.cs'),
+    (Join-Path $root 'src\EdgeRedirectorSetup\SetupEngine.cs'),
     (Join-Path $root 'src\EdgeRedirector\Program.cs'),
     (Join-Path $root 'tests\EdgeRedirector.Tests.cs')
 )
@@ -73,6 +74,11 @@ $pBadLang = Start-Process -FilePath $setupExe -ArgumentList '/lang fr' -PassThru
 if ($pBadLang.ExitCode -ne 2) { throw "Expected exit 2 for invalid /lang fr, got $($pBadLang.ExitCode)" }
 Write-Host '  [PASS] Invalid /lang returns exit 2'
 
+# /replace without /ifeo-apply -> exit 2
+$pReplaceOnly = Start-Process -FilePath $setupExe -ArgumentList '/replace' -PassThru -Wait -WindowStyle Hidden
+if ($pReplaceOnly.ExitCode -ne 2) { throw "Expected exit 2 for /replace without /ifeo-apply, got $($pReplaceOnly.ExitCode)" }
+Write-Host '  [PASS] /replace without /ifeo-apply returns exit 2'
+
 # Read-only /status pipe capture test
 $statusOut = & $setupExe /status | Out-String
 $statusCode = $LASTEXITCODE
@@ -80,7 +86,10 @@ Write-Host "  [INFO] /status exit=$statusCode"
 if ($statusOut -notmatch 'installed=') {
     throw "Expected key=value output from /status piped capture, got: $statusOut"
 }
-Write-Host '  [PASS] /status pipe capture works under /target:winexe'
+if ($statusOut -notmatch 'scenario=' -or $statusOut -notmatch 'active_method=' -or $statusOut -notmatch 'protocol_redirect_active=') {
+    throw "Expected scenario=/active_method=/protocol_redirect_active= in /status output, got: $statusOut"
+}
+Write-Host '  [PASS] /status pipe capture includes scenario, active_method, and protocol_redirect_active'
 
 if ($LiveInstall) {
     Write-Host ''

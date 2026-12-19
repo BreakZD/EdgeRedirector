@@ -30,7 +30,8 @@ namespace EdgeRedirector.Shared
             "--utility-sub-type=",
             "--gpu-process",
             "--app-id=",
-            "--app="
+            "--app=",
+            "--from-installer"
         };
 
         // Supports standard ASCII TLDs and Punycode IDN TLDs (e.g. xn--3e0b707e).

@@ -4,23 +4,25 @@
 
 <h1 align="center">EdgeRedirector</h1>
 
-**Redirect Windows 11 Microsoft Edge system links straight to your default browser — with one tiny, non-resident setup EXE.**
+**1-click Windows 11 Edge link redirector — automatically detects your PC scenario and routes `microsoft-edge:` links straight to your preferred browser.**
 
-In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widgets**, and similar system UIs use the `microsoft-edge:` protocol instead of your default browser. If you use Chrome, Firefox, Brave, Vivaldi, or Naver Whale — or if you uninstalled Edge — those links either force Edge open or show an error dialog.
+In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widgets**, and similar system UIs use the `microsoft-edge:` protocol instead of your default browser. If you use Chrome, Firefox, Brave, Vivaldi, or Naver Whale — or if you uninstalled Edge — those links either force Edge open, loop inside another tool, or fail with error `1155`.
 
-**EdgeRedirector** fixes this cleanly in under 30 seconds:
-- **Single zero-dependency EXE** (~450 KB, including multi-resolution Fluent icon) built with built-in Windows `.NET Framework 4.x`.
+**EdgeRedirector** handles every scenario automatically in one click:
+- **1-Click Smart Setup**: Detects Edge installation state, non-EEA Windows 11 lockout, missing non-Edge browsers, Edge-as-default loops, and conflicting tools (like `MSEdgeRedirect`).
+- **Single zero-dependency EXE** (~495 KB, including multi-resolution Fluent icon) built with built-in Windows `.NET Framework 4.x`.
 - **No background process** — zero services, tray icons, or startup entries.
-- **No admin rights required** for normal setup (writes only per-user `HKCU` entries).
+- **Explicit safe conflict switching** — detects `MSEdgeRedirect` (`MSER1..4`) and offers a 1-click, user-confirmed switch instead of failing silently.
 - **Bilingual GUI** — **English** default, switch live to **한국어** anytime in the sidebar.
-- **Safe & reversible** — never touches Edge files, bookmarks, `MSEdgeHTM`, or `UserChoice`; uninstalls cleanly from Windows Installed Apps.
+- **Clean & reversible** — never touches Edge files, bookmarks, `MSEdgeHTM`, or `UserChoice`; uninstalls cleanly from Windows Installed Apps.
 
 ---
 
 ## Table of Contents
 
 - [Screenshots](#screenshots)
-- [Quick Start (Step-by-Step Guide)](#quick-start-step-by-step-guide)
+- [Quick Start (1-Click Setup)](#quick-start-1-click-setup)
+- [Automatic Scenario Handling](#automatic-scenario-handling)
 - [How to Change Settings or Uninstall](#how-to-change-settings-or-uninstall)
 - [FAQ & Troubleshooting](#faq--troubleshooting)
 - [CLI Reference (Power Users)](#cli-reference-power-users)
@@ -31,78 +33,78 @@ In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widget
 
 ## Screenshots
 
-| Welcome & Status (English) | Welcome & Status (한국어) |
+| Smart Setup (English) | Smart Setup (한국어) |
 |---|---|
-| ![Welcome screen in English](docs/screenshots/01_welcome_en.png) | ![Welcome screen in Korean](docs/screenshots/02_welcome_ko.png) |
+| ![Smart Setup in English](docs/screenshots/01_welcome_en.png) | ![Smart Setup in Korean](docs/screenshots/02_welcome_ko.png) |
 
-| Windows Default apps Guide (Step 4) | Redirect Test & Uninstall Info (Step 5) |
+| Conflict Auto-Switch (MSEdgeRedirect Detected) | Test & Finish (Active) |
 |---|---|
-| ![Default apps 3-step guide](docs/screenshots/03_default_apps_guide_en.png) | ![Finish and test screen](docs/screenshots/04_finish_en.png) |
+| ![Conflict auto-switch screen](docs/screenshots/03_conflict_auto_en.png) | ![Finish and test screen](docs/screenshots/04_finish_en.png) |
 
 ---
 
-## Quick Start (Step-by-Step Guide)
+## Quick Start (1-Click Setup)
 
-### 1. Download
-Download **`EdgeRedirectorSetup.exe`** from the latest release:
+### 1. Download & Run
+Download **`EdgeRedirectorSetup.exe`** from the latest release and double-click it:
 - **[Download EdgeRedirector v0.1](https://github.com/BreakZD/EdgeRedirector/releases/tag/v0.1)**
 
-### 2. Run the Installer (SmartScreen Note)
-Double-click `EdgeRedirectorSetup.exe`.
+> **Windows SmartScreen notice:** Because this is a free, unsigned open-source tool, Windows may display *"Windows protected your PC"*. Click **More info → Run anyway** to launch it. (You can also inspect the source and compile it yourself in seconds using [`build.ps1`](build.ps1).)
 
-> **Windows SmartScreen notice:** Because this is a free, unsigned open-source tool, Windows may display *"Windows protected your PC"*. Click **More info → Run anyway** to launch it. (If you prefer, you can inspect the source and compile it yourself in seconds using [`build.ps1`](build.ps1).)
+To switch languages anytime, use the **`Language`** dropdown in the top-left sidebar (**English** or **한국어**).
 
-To switch languages, use the **`Language`** dropdown in the top-left sidebar (**English** or **한국어**) at any time.
+### 2. Click **[1-Click Auto Setup]**
+1. **Smart Setup** inspects your computer automatically, selects your best non-Edge browser (**Chrome > Firefox > Brave > Whale > Vivaldi > Opera > Arc**), and prepares the right setup plan.
+2. Click **`1-Click Auto Setup`**:
+   - If Edge is installed, EdgeRedirector saves files and connects the non-resident Windows Edge hook (`IFEO`) with one admin confirmation.
+   - If another tool like `MSEdgeRedirect` is active, a clear pre-checked consent box lets you switch cleanly in the same click.
+   - If Edge is not installed (and allowed by Windows), setup completes immediately with zero admin prompts.
+3. **Test & Finish**: Setup jumps straight to the green completion screen. Click **`Test Redirect Now`** to verify `microsoft-edge:https://example.com/` opens in your preferred browser!
 
-### 3. Follow the 5 Simple Steps
+---
 
-1. **Welcome & Status**: Review your detected default browser, Microsoft Edge status, current `microsoft-edge:` link status, and whether any similar redirect tool (like `MSEdgeRedirect`) is already active. Click **Next**.
-2. **Choose Browser**:
-   - **Use my system default browser (Recommended)**: Automatically follows whichever browser you set as default in Windows (Chrome, Firefox, Brave, Whale, etc.), even if you change it later.
-   - **Choose a specific browser**: Pick a fixed browser from the dropdown (or click **Browse...** to select any browser `.exe`).
-   - *(Optional)* Expand **More options** to toggle redirecting `microsoft-edge-holographic:` (VR / mixed-reality) links.
-3. **Review Summary**: Confirm the only two changes made to your PC (saving a small helper in `%LOCALAPPDATA%\EdgeRedirector\` and registering the per-user link handler). Click **Install**.
-4. **Install & Connect**:
-   - **If Edge is not installed:** Windows usually connects `EdgeRedirector` automatically — you will immediately see a green **"All set!"** card.
-   - **If Windows asks for confirmation once:** Click **Open Windows Default Apps** and complete 3 quick clicks:
-     1. In the top search box, type **`"EdgeRedirector"`** (use the **`Copy`** button right next to step 1!) and click the result.
-     2. Find and click **`"MICROSOFT-EDGE"`**.
-     3. Select **`"EdgeRedirector"`** (instead of Edge) and click **Set default**.
-   - Return to the setup window — status updates automatically when connected.
-   - *(Advanced, Edge-installed PCs only)* If the 3 steps above still open Edge, expand **Only if the 3 steps above still open Edge** to apply the optional admin-gated IFEO redirect helper.
-5. **Test & Finish**: Click **Test redirect now**. It safely opens `https://example.com/` through `microsoft-edge:` — if your preferred browser opens instead of Edge, setup succeeded! Click **Finish**.
+## Automatic Scenario Handling
+
+| Detected Scenario | What EdgeRedirector Does Automatically |
+|---|---|
+| **`ReadyOneClickIfeo`** (Edge installed, clean PC) | Extracts helper to `%LOCALAPPDATA%` & `C:\Program Files\EdgeRedirector\` and applies the non-resident Edge hook (`IFEO`) in one click. |
+| **`ConflictReplaceOneClick`** (e.g., `MSEdgeRedirect` active) | Warns clearly and shows an explicit consent checkbox (`Replace existing ... hook with EdgeRedirector`). Replaces conflicting `msedge.exe` debugger entries only when checked. |
+| **`DirectProtocolReady`** (No Edge, protocol open) | Registers the per-user `HKCU` handler with zero admin prompts. |
+| **`EdgeRemovedLockout`** (Non-EEA Windows 11 with Edge deleted) | Explains why Windows blocks `MICROSOFT-EDGE` (`error 1155`) and offers 1-click **`Auto-install Edge & Set Up`** (via `winget`, chaining straight into IFEO setup), plus manual Edge download & Spotlight wallpaper settings. |
+| **`NoOtherBrowserInstalled`** | Disables setup until another browser is installed or picked, with direct Chrome download and `.exe` browse buttons. |
+| **`AlreadyActive`** | Opens the Active Dashboard with **`Test Redirect Now`**, **`Change Browser / Re-apply`**, and **`Uninstall Completely`**. |
+
+> **Tip when Windows default browser is Edge:** EdgeRedirector saves your top installed non-Edge browser (e.g. Chrome) as fallback so links still open cleanly without looping, and shows an optional **`Open Default Apps`** shortcut.
 
 ---
 
 ## How to Change Settings or Uninstall
 
-### Method A — Windows Installed Apps (Standard Uninstall)
+### Method A — Windows Installed Apps
 1. Open **Start → Settings → Apps → Installed apps**
 2. Search for **`EdgeRedirector`**
-3. Click **`...` → Uninstall**
-4. Confirm **Completely uninstall & revert**
+3. Click **`...` → Uninstall** and confirm **`Uninstall Completely`**
 
 ### Method B — Re-run `EdgeRedirectorSetup.exe`
-Running `EdgeRedirectorSetup.exe` again opens Maintenance mode with two options:
-- **Change settings / Repair**: Switch browsers or reconnect if a Windows update resets links.
-- **Completely uninstall & revert**: Deletes all files and registry entries created by EdgeRedirector (leaves Edge, your browser, bookmarks, and unrelated tools untouched).
+Opens the Active Dashboard with:
+- **`Test Redirect Now`**: Opens a harmless `example.com` link via `microsoft-edge:`.
+- **`Change Browser / Re-apply`**: Returns to Smart Setup to switch browsers or adjust options.
+- **`Uninstall Completely`**: Removes files, per-user registry keys, and the EdgeRedirector-owned IFEO hook.
 
 ---
 
 ## FAQ & Troubleshooting
 
-- **What happens if I switch my default browser later (e.g., Chrome → Firefox)?**
-  In the default **Auto** mode, EdgeRedirector looks up your live Windows default HTTPS browser via `AssocQueryStringW` every time a link is clicked — no reinstall needed.
 - **Does EdgeRedirector run in the background or use RAM?**
-  No. Windows invokes `EdgeRedirector.exe` only for the fraction of a second when a `microsoft-edge:` link is clicked, launches your browser, and exits immediately.
-- **Is it safe? What about `UserChoice` or `MSEdgeHTM`?**
-  EdgeRedirector never writes `UserChoice`/`UserChoiceLatest` (protected by Windows 11 `UCPD.sys`) and never touches `MSEdgeHTM`. It validates every incoming URL against a strict `http` / `https` allowlist, rejecting `file:`, `javascript:`, `data:`, `edge://`, `ms-settings:`, argument injection, and redirect loops.
-- **I already used `MSEdgeRedirect` before. Will they conflict?**
-  EdgeRedirector automatically detects existing IFEO hooks such as `MSEdgeRedirect` (`MSER1..4`), warns you in Step 1, and **never overwrites or deletes** entries created by another tool.
-- **Desktop Spotlight links still show error `1155` or Windows hides `MICROSOFT-EDGE`?**
-  On **non-EEA Windows 11 (Build 26100–26300, including US & Korea)**, Microsoft hides `MICROSOFT-EDGE` from `Settings → Apps → Default apps` and refuses user-level `microsoft-edge:` redirects when Edge is completely deleted (even if `HKCU\Software\Classes\MSEdgeHTM` exists).
-  - **Recommended fix:** Reinstall Microsoft Edge (you never have to open or use it), then re-run EdgeRedirector and click **Apply forced redirect** (non-resident IFEO hook) in Step 4.
-  - **Wallpaper-only fix:** If you only want to stop Desktop Spotlight error popups, click **Open Background settings** and switch your wallpaper from *Windows spotlight* to *Picture* or *Slideshow*.
+  No. Windows invokes `EdgeRedirector.exe` only when a `microsoft-edge:` link is clicked, launches your browser, and exits immediately.
+- **What happens if I switch my default browser later (e.g., Chrome → Firefox)?**
+  In default **Auto** mode, EdgeRedirector queries your live Windows default HTTPS browser via `AssocQueryStringW` on every click — no reinstall needed.
+- **Why does `MSEdgeRedirect` sometimes silently block links?**
+  If Edge is installed and remains the default `http`/`https` browser, `MSEdgeRedirect` catches `microsoft-edge:`, calls `msedge.exe --single-argument <url>`, catches itself again, and blocks it as an unsafe flag. Setting Chrome as default (or switching to EdgeRedirector) eliminates the loop.
+- **Is it safe? What about `UserChoice` or `UCPD.sys`?**
+  EdgeRedirector never writes `UserChoice`/`UserChoiceLatest` and never touches `MSEdgeHTM`. Every URL passes a strict `http`/`https` allowlist rejecting `file:`, `javascript:`, `data:`, `edge://`, `ms-settings:`, argument injection, and loops.
+- **How about normal Edge usage when IFEO is active?**
+  Non-URL Edge launches and internal Chromium flags (`--type=`, `--headless`, `--from-installer`, `--app-id=`, etc.) pass straight through to genuine `msedge.exe`.
 
 ---
 
@@ -115,19 +117,20 @@ EdgeRedirectorSetup.exe /status                        # Read-only status output
 EdgeRedirectorSetup.exe /browser "C:\...\chrome.exe"   # Set fixed browser override
 EdgeRedirectorSetup.exe /browser auto                  # Revert to live system default
 EdgeRedirectorSetup.exe /uninstall /S                  # Silent uninstall
-EdgeRedirectorSetup.exe /ifeo-apply                    # (Optional, Admin) Apply owned IFEO hook
-EdgeRedirectorSetup.exe /ifeo-remove                   # (Optional, Admin) Remove owned IFEO hook
+EdgeRedirectorSetup.exe /ifeo-apply                    # (Admin) Apply Edge IFEO hook
+EdgeRedirectorSetup.exe /ifeo-apply /replace           # (Admin) Replace conflicting IFEO hook & apply
+EdgeRedirectorSetup.exe /ifeo-remove                   # (Admin) Remove EdgeRedirector-owned IFEO hook
 ```
 
 | Exit Code | Meaning |
 |---|---|
 | `0` | Success |
 | `1` | Runtime error (invalid URL, launch/IO failure) |
-| `2` | Usage error (unknown/conflicting flag, invalid `/lang`, non-`.exe` `/browser`) |
+| `2` | Usage error (unknown/conflicting flag, `/replace` without `/ifeo-apply`, invalid `/lang`, non-`.exe` `/browser`) |
 | `3` | Misconfigured target (self/Edge loop or missing target browser) |
 | `4` | Not installed (`/status`) |
 | `5` | Elevation required (returned instead of UAC prompt in silent mode) |
-| `6` | Third-party IFEO conflict detected |
+| `6` | Third-party IFEO conflict detected (when `/replace` is not specified) |
 
 ---
 
@@ -145,41 +148,21 @@ Only built-in Windows 10/11 `.NET Framework 4.x csc.exe` is required (no Visual 
 
 ## 한국어 사용 설명서 (Korean Guide)
 
-Windows 11에서 **바탕 화면 Windows 추천**, **시작 메뉴 검색**, **위젯** 등의 시스템 링크(`microsoft-edge:`)를 **평소 쓰는 기본 브라우저(Chrome, Firefox, Brave, Vivaldi, Naver Whale 등)**로 자동으로 넘겨주는 단일 EXE 설치 프로그램입니다.
+Windows 11에서 **바탕 화면 Windows 추천**, **시작 메뉴 검색**, **위젯** 등의 시스템 링크(`microsoft-edge:`)를 **평소 쓰는 브라우저(Chrome, Firefox, Brave, Vivaldi, Naver Whale 등)**로 넘겨주는 **원클릭 스마트 설정 EXE**입니다.
 
 ### 1. 다운로드 및 실행
 1. **[EdgeRedirector v0.1 릴리스 페이지](https://github.com/BreakZD/EdgeRedirector/releases/tag/v0.1)**에서 **`EdgeRedirectorSetup.exe`**를 다운로드합니다.
-2. 실행 시 Windows SmartScreen 경고(*"Windows의 PC 보호"*)가 뜰 수 있습니다. 코드 서명이 없는 무료 오픈소스 프로그램이라 뜨는 안내이므로 **`추가 정보 → 실행`**을 눌러 진행하세요. (원하시면 [`build.ps1`](build.ps1)로 소스를 직접 확인·빌드하실 수 있습니다.)
-3. 기본 언어는 **English**입니다. 왼쪽 위 **`Language`** 드롭다운에서 **`한국어`**를 선택하면 재시작 없이 화면 전체가 즉시 한글로 바뀝니다.
+2. 실행 시 Windows SmartScreen 경고(*"Windows의 PC 보호"*)가 뜨면 **`추가 정보 → 실행`**을 눌러 진행하세요. (무료·비서명 오픈소스 도구이며 [`build.ps1`](build.ps1)로 직접 빌드 가능합니다.)
+3. 기본 언어는 **English**이며, 왼쪽 위 **`Language`** 드롭다운에서 **`한국어`**로 즉시 바꿀 수 있습니다.
 
-### 2. 5단계 설치 따라 하기
-1. **시작 및 상태 확인**: 현재 기본 브라우저, 엣지 설치 여부, 비슷한 프로그램(`MSEdgeRedirect` 등) 감지 결과를 확인하고 **`다음`**을 누릅니다.
-2. **브라우저 선택**: **`평소 쓰는 기본 브라우저로 열기 (추천)`**을 선택하면 나중에 윈도우 기본 브라우저를 바꿔도 자동으로 따라갑니다. 특정 브라우저로 고정하고 싶다면 **`다른 브라우저를 직접 고르기`**에서 선택하세요.
-3. **설치 전 확인**: 내 계정 폴더(`%LOCALAPPDATA%\EdgeRedirector\`) 저장과 링크 연결 2가지만 변경되는지 확인하고 **`설치 시작`**을 누릅니다.
-4. **설치 및 연결**:
-   - **엣지가 삭제된 PC**: 대부분 즉시 초록색 **`설정이 끝났어요!`** 화면이 뜹니다.
-   - **윈도우가 직접 확인을 요청할 때**: **`윈도우 기본 앱 설정 열기`**를 누른 뒤 딱 3번만 클릭하세요.
-     1. 위쪽 검색 칸에 **`EdgeRedirector`** 입력 *(옆의 **`복사`** 버튼 클릭 가능)* 후 선택
-     2. 목록에서 **`MICROSOFT-EDGE`** 클릭
-     3. Edge 대신 **`EdgeRedirector`** 선택 후 **`기본값 설정`** 클릭
-   - 창으로 돌아오면 자동으로 연결 완료로 바뀝니다.
-   - *(엣지가 설치된 PC 고급 옵션)* 위 3단계 후에도 계속 엣지로 열릴 때만 접혀 있는 **`위 3단계 후에도 계속 엣지로 열릴 때만 보기`**에서 **`강제 연결 적용`**(관리자 권한)을 사용하세요.
-5. **확인 및 마무리**: **`지금 잘 열리는지 눌러서 확인하기`** 버튼을 눌러 엣지 대신 평소 쓰는 브라우저에 `example.com` 테스트 페이지가 열리면 성공입니다. **`끝내기`**를 누르세요.
+### 2. 원클릭 자동 설정
+1. 프로그램을 켜면 현재 PC 상태를 자동으로 진단해 아래 시나리오 중 맞는 안내를 한 화면에 보여줍니다:
+   - **Edge 설치됨(일반 PC)**: **`원클릭 자동 설정`** 한 번(관리자 확인 1회)으로 비상주 엣지 연결 훅(`IFEO`)까지 자동 완료.
+   - **충돌 프로그램(`MSEdgeRedirect` 등) 감지**: 안내와 함께 **`기존 ... 연결을 EdgeRedirector로 자동 교체 (추천)`** 체크박스를 제공하여 한 번에 교체 가능.
+   - **Edge 삭제됨(비유럽 Windows 11 차단 상태)**: **`Edge 자동 설치 후 설정`** 버튼(`winget`)으로 Edge 설치부터 연결까지 연속 자동 처리.
+   - **다른 브라우저 없음**: Chrome 다운로드 및 `.exe` 직접 선택 안내 제공.
+2. 설정이 끝나면 자동으로 완료 화면으로 넘어가며, **`지금 테스트하기`**로 `example.com`이 원하는 브라우저에서 열리는지 바로 확인할 수 있습니다.
 
-### 3. 설정 변경 및 완전 삭제
-- **설치된 앱에서 제거**: **`시작 → 설정 → 앱 → 설치된 앱 → EdgeRedirector → 제거`**
-- **설치 파일 다시 실행**: **`설정 바꾸기 / 다시 연결하기`** 또는 **`완전히 지우고 원래대로 돌리기`** 선택 가능
-
-### 4. 자주 묻는 질문
-- **컴퓨터가 느려지거나 백그라운드에 상주하나요?** → 아니요. 링크를 클릭할 때만 잠깐 실행되고 즉시 종료됩니다.
-- **기존 브라우저·즐겨찾기·윈도우 파일은 안전한가요?** → 네. 관리자 권한 없이 내 계정 전용 설정만 바꾸며, `http` / `https` 웹 주소만 허용하고 위험한 주소 형식(`file:`, `javascript:`, `edge://` 등)과 무한 루프를 차단합니다.
-- **엣지를 삭제했는데 `연결된 앱이 없습니다(오류 1155)`가 계속 뜨고 기본 앱에 `MICROSOFT-EDGE`가 안 보이면?** → 한국·미국 등 비유럽 Windows 11(Build 26100~26300)에서는 Microsoft가 기본 앱 목록에서 `MICROSOFT-EDGE`를 숨기고, 엣지가 완전히 삭제된 상태의 `microsoft-edge:` 호출을 OS 레벨에서 차단합니다. **Edge를 다시 설치(안 쓰셔도 됨)한 뒤 4단계 `[강제 연결 적용]`을 누르시거나**, 바탕 화면 추천 오류만 없애려면 **배경 설정에서 `Windows 추천`을 사진으로 변경**하시면 됩니다.
-- **다른 도구(`MSEdgeRedirect`)가 이미 설치돼 있다면?** → 1단계에서 자동으로 알려주며, 기존 도구의 설정을 절대 덮어쓰거나 삭제하지 않습니다.
-
----
-
-## Docs & License
-
-- Architecture & threat model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Changelog: [CHANGELOG.md](CHANGELOG.md)
-- License: [MIT](LICENSE)
+### 3. 설정 변경 및 완전 제거
+- `EdgeRedirectorSetup.exe`를 다시 실행하거나 **`시작 → 설정 → 앱 → 설치된 앱 → EdgeRedirector → 제거`**에서 파일·레지스트리·엣지 연결 훅을 깨끗하게 제거할 수 있습니다.
+- 백그라운드 상주 프로세스가 전혀 없으며, `UserChoice`/`MSEdgeHTM`을 건드리지 않고 `http`/`https` 링크만 안전하게 허용합니다.

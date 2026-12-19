@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -8,6 +9,114 @@ namespace EdgeRedirectorSetup
 {
     public static class SetupEngine
     {
+        public static ConfigStore BuildSmartConfig(
+            DiagnosticInfo diag,
+            string customBrowserPath,
+            bool isAutoMode,
+            bool handleHolographic,
+            string lang)
+        {
+            ConfigStore cfg = new ConfigStore();
+            cfg.Language = string.Equals(lang, "ko", StringComparison.OrdinalIgnoreCase) ? "ko" : "en";
+            cfg.HandleHolographic = handleHolographic;
+
+            if (!isAutoMode && !string.IsNullOrWhiteSpace(customBrowserPath))
+            {
+                cfg.Mode = "custom";
+                cfg.CustomBrowserPath = BrowserResolver.NormalizePathSafe(customBrowserPath);
+                cfg.FallbackBrowserPath = string.Empty;
+            }
+            else
+            {
+                cfg.Mode = "auto";
+                cfg.CustomBrowserPath = string.Empty;
+
+                // Record the top-ranked non-Edge browser as fallback so even if Windows default browser
+                // is currently Edge (e.g. after Edge reinstall), EdgeRedirector routes cleanly without looping.
+                List<BrowserInfo> installed = BrowserResolver.EnumerateInstalledBrowsers();
+                BrowserInfo best = BrowserResolver.SelectBestFallbackBrowser(installed);
+                cfg.FallbackBrowserPath = (best != null && !string.IsNullOrEmpty(best.ExePath))
+                    ? best.ExePath
+                    : string.Empty;
+            }
+
+            return cfg;
+        }
+
+        public static string FindWingetExePath()
+        {
+            try
+            {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string candidate = Path.Combine(localAppData, @"Microsoft\WindowsApps\winget.exe");
+                if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+                string[] parts = pathEnv.Split(';');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string dir = (parts[i] ?? string.Empty).Trim().Trim('"');
+                    if (string.IsNullOrEmpty(dir))
+                    {
+                        continue;
+                    }
+                    string p = Path.Combine(dir, "winget.exe");
+                    if (File.Exists(p))
+                    {
+                        return p;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return string.Empty;
+        }
+
+        public static void RunElevatedIfeoApply(
+            string selfExe,
+            bool replaceConflict,
+            string lang,
+            out int exitCode,
+            out bool canceled)
+        {
+            exitCode = -1;
+            canceled = false;
+            string safeLang = string.Equals(lang, "ko", StringComparison.OrdinalIgnoreCase) ? "ko" : "en";
+            string args = "/ifeo-apply" + (replaceConflict ? " /replace" : "") + " /lang " + safeLang;
+
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = selfExe;
+                psi.Arguments = args;
+                psi.UseShellExecute = true;
+                psi.Verb = "runas";
+                using (Process proc = Process.Start(psi))
+                {
+                    if (proc != null)
+                    {
+                        proc.WaitForExit();
+                        exitCode = proc.ExitCode;
+                    }
+                }
+            }
+            catch
+            {
+                canceled = true;
+            }
+        }
+
         public static DiagnosticInfo Install(ConfigStore config, bool preserveExistingConfig, Action<string> log)
         {
             string installDir = RegistryManager.GetInstallDir();

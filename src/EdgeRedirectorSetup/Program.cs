@@ -49,6 +49,7 @@ namespace EdgeRedirectorSetup
             bool doStatus = false;
             bool doIfeoApply = false;
             bool doIfeoRemove = false;
+            bool replaceConflict = false;
             bool doBrowserSet = false;
             bool langSpecified = false;
             string browserArg = null;
@@ -78,6 +79,10 @@ namespace EdgeRedirectorSetup
                 else if (lower == "/ifeo-apply" || lower == "--ifeo-apply")
                 {
                     doIfeoApply = true;
+                }
+                else if (lower == "/replace" || lower == "--replace")
+                {
+                    replaceConflict = true;
                 }
                 else if (lower == "/ifeo-remove" || lower == "--ifeo-remove")
                 {
@@ -126,7 +131,7 @@ namespace EdgeRedirectorSetup
                         "  /uninstall [/S]        Uninstall (GUI or silent)" + Environment.NewLine +
                         "  /status                Read-only status output (key=value)" + Environment.NewLine +
                         "  /browser <path|auto>   Set custom browser or revert to auto" + Environment.NewLine +
-                        "  /ifeo-apply            (Admin) Apply optional IFEO hook" + Environment.NewLine +
+                        "  /ifeo-apply [/replace] (Admin) Apply Edge IFEO hook (optional conflict replace)" + Environment.NewLine +
                         "  /ifeo-remove           (Admin) Remove EdgeRedirector-owned IFEO hook");
                     return 0;
                 }
@@ -174,11 +179,17 @@ namespace EdgeRedirectorSetup
                 return HandleBrowserSet(browserArg);
             }
 
+            if (replaceConflict && !doIfeoApply)
+            {
+                WriteCliOutput("error=/replace requires /ifeo-apply");
+                return 2;
+            }
+
             if (doIfeoApply)
             {
                 string msg;
                 // Extract directly from our embedded resource rather than copying from user-writable %LOCALAPPDATA%.
-                int code = RegistryManager.ApplyIfeoFromEmbeddedResource(Assembly.GetExecutingAssembly(), out msg);
+                int code = RegistryManager.ApplyIfeoFromEmbeddedResource(Assembly.GetExecutingAssembly(), replaceConflict, out msg);
                 WriteCliOutput((code == 0 ? "ok=" : "error=") + msg);
                 return code;
             }
@@ -247,6 +258,9 @@ namespace EdgeRedirectorSetup
             sb.AppendLine("protocol_handler=" + diag.ProtocolResolvedExe);
             sb.AppendLine("protocol_progid=" + diag.ProtocolResolvedProgId);
             sb.AppendLine("protocol_points_to_us=" + (diag.ProtocolPointsToUs ? "true" : "false"));
+            sb.AppendLine("protocol_redirect_active=" + (diag.ProtocolRedirectActive ? "true" : "false"));
+            sb.AppendLine("active_method=" + (string.IsNullOrEmpty(diag.ActiveMethod) ? "none" : diag.ActiveMethod));
+            sb.AppendLine("scenario=" + diag.Scenario.ToString());
             sb.AppendLine("edge_removed_lockout=" + (diag.EdgeRemovedLockout ? "true" : "false"));
             sb.AppendLine("needs_default_apps_confirm=" + (diag.NeedsDefaultAppsConfirmation ? "true" : "false"));
             sb.AppendLine("mode=" + (string.Equals(cfg.Mode, "custom", StringComparison.OrdinalIgnoreCase) ? "override" : "dynamic"));

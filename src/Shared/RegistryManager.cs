@@ -27,11 +27,15 @@ namespace EdgeRedirector.Shared
         public string ProtocolResolvedCommand { get; set; }
         public string ProtocolResolvedProgId { get; set; }
         public bool ProtocolPointsToUs { get; set; }
+        public bool ProtocolRedirectActive { get; set; }
+        public bool NeedsDefaultAppsConfirmation { get; set; }
         public string UserChoiceProgId { get; set; }
         public string UserChoiceLatestProgId { get; set; }
+        public string UserChoiceLatestHash { get; set; }
         public IfeoState IfeoStatus { get; set; }
         public bool HasOwnedIfeo { get; set; }
         public string IfeoConflictDetail { get; set; }
+        public string IfeoConflictErrorType { get; set; }
         public bool HolographicEnabled { get; set; }
         public string InstalledVersion { get; set; }
     }
@@ -184,14 +188,26 @@ namespace EdgeRedirector.Shared
             info.EdgeInstalled = !string.IsNullOrEmpty(info.EdgeExePath);
             info.DefaultBrowser = BrowserResolver.GetSystemDefaultBrowser();
 
-            using (RegistryKey stateKey = Registry.CurrentUser.OpenSubKey(StateKeyPath))
+            try
             {
-                if (stateKey != null)
+                using (RegistryKey stateKey = Registry.CurrentUser.OpenSubKey(StateKeyPath))
                 {
-                    info.InstalledVersion = stateKey.GetValue("Version") as string ?? string.Empty;
-                    object holo = stateKey.GetValue("HolographicEnabled");
-                    info.HolographicEnabled = (holo != null && Convert.ToInt32(holo) == 1);
+                    if (stateKey != null)
+                    {
+                        info.InstalledVersion = stateKey.GetValue("Version") as string ?? string.Empty;
+                        object holo = stateKey.GetValue("HolographicEnabled");
+                        int holoVal = 0;
+                        if (holo != null)
+                        {
+                            int.TryParse(holo.ToString(), out holoVal);
+                        }
+                        info.HolographicEnabled = (holoVal == 1);
+                    }
                 }
+            }
+            catch
+            {
+                info.InstalledVersion = string.Empty;
             }
             info.IsInstalled = File.Exists(info.RedirectorExePath) && !string.IsNullOrEmpty(info.InstalledVersion);
 
@@ -204,7 +220,7 @@ namespace EdgeRedirector.Shared
             string normOurs = BrowserResolver.NormalizePathSafe(info.RedirectorExePath);
             string normPfOurs = BrowserResolver.NormalizePathSafe(GetProgramFilesIfeoExePath());
 
-            info.ProtocolPointsToUs =
+            bool assocPointsToUs =
                 (!string.IsNullOrEmpty(normResolved) &&
                  (string.Equals(normResolved, normOurs, StringComparison.OrdinalIgnoreCase) ||
                   string.Equals(normResolved, normPfOurs, StringComparison.OrdinalIgnoreCase))) ||
@@ -217,13 +233,39 @@ namespace EdgeRedirector.Shared
                 @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\microsoft-edge\UserChoice", "ProgId");
             info.UserChoiceLatestProgId = ReadRegString(Registry.CurrentUser,
                 @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\microsoft-edge\UserChoiceLatest\ProgId", "ProgId");
+            info.UserChoiceLatestHash = ReadRegString(Registry.CurrentUser,
+                @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\microsoft-edge\UserChoiceLatest", "Hash");
+
+            string effectiveLatest = !string.IsNullOrWhiteSpace(info.UserChoiceLatestHash) ? info.UserChoiceLatestProgId : string.Empty;
+            bool userChoiceAligned = IsUserChoiceAlignedWithUs(info.UserChoiceProgId, effectiveLatest);
 
             string conflict;
+            string conflictErrType;
             bool hasOwned;
-            info.IfeoStatus = InspectIfeo(out hasOwned, out conflict);
+            info.IfeoStatus = InspectIfeoInternal(out hasOwned, out conflict, out conflictErrType);
             info.HasOwnedIfeo = hasOwned;
             info.IfeoConflictDetail = conflict;
+            info.IfeoConflictErrorType = conflictErrType;
+
+            // Windows 11 ShellExecuteEx checks UserChoiceLatest/UserChoice even when AssocQueryStringW falls back.
+            info.ProtocolPointsToUs = assocPointsToUs && userChoiceAligned;
+            info.ProtocolRedirectActive = info.ProtocolPointsToUs || (info.IfeoStatus == IfeoState.Ours);
+            info.NeedsDefaultAppsConfirmation = info.IsInstalled && !userChoiceAligned && (info.IfeoStatus != IfeoState.Ours);
             return info;
+        }
+
+        public static bool IsUserChoiceAlignedWithUs(string userChoiceProgId, string userChoiceLatestProgId)
+        {
+            if (!string.IsNullOrWhiteSpace(userChoiceLatestProgId))
+            {
+                return string.Equals(userChoiceLatestProgId.Trim(), ProgIdName, StringComparison.OrdinalIgnoreCase);
+            }
+            if (!string.IsNullOrWhiteSpace(userChoiceProgId))
+            {
+                return string.Equals(userChoiceProgId.Trim(), ProgIdName, StringComparison.OrdinalIgnoreCase);
+            }
+            // Neither UserChoiceLatest nor UserChoice exists -> direct HKCU protocol key applies immediately.
+            return true;
         }
 
         public static IfeoState InspectIfeo(out string detail)
@@ -234,8 +276,15 @@ namespace EdgeRedirector.Shared
 
         public static IfeoState InspectIfeo(out bool hasOwnedSubkey, out string detail)
         {
+            string errType;
+            return InspectIfeoInternal(out hasOwnedSubkey, out detail, out errType);
+        }
+
+        private static IfeoState InspectIfeoInternal(out bool hasOwnedSubkey, out string detail, out string errorType)
+        {
             hasOwnedSubkey = false;
             detail = string.Empty;
+            errorType = string.Empty;
             string normPfOurs = BrowserResolver.NormalizePathSafe(GetProgramFilesIfeoExePath());
 
             try
@@ -301,9 +350,27 @@ namespace EdgeRedirector.Shared
             }
             catch (Exception ex)
             {
-                detail = "검사 실패(" + ex.GetType().Name + ")";
+                errorType = ex.GetType().Name;
+                detail = string.Empty;
                 return IfeoState.Conflict;
             }
+        }
+
+        public static string FormatIfeoConflictDetail(DiagnosticInfo diag)
+        {
+            if (diag == null)
+            {
+                return string.Empty;
+            }
+            if (!string.IsNullOrEmpty(diag.IfeoConflictErrorType))
+            {
+                return Strings.F("err.inspect_failed", diag.IfeoConflictErrorType);
+            }
+            if (string.Equals(diag.IfeoConflictDetail, "__OTHER__", StringComparison.Ordinal))
+            {
+                return Strings.T("tool.other_redirector");
+            }
+            return diag.IfeoConflictDetail ?? string.Empty;
         }
 
         private static string DetectToolName(string debuggerValue)
@@ -322,7 +389,7 @@ namespace EdgeRedirector.Shared
             }
             string exe = BrowserResolver.ExtractExeFromCommand(debuggerValue);
             string name = BrowserResolver.SafeGetFileNameWithoutExtension(exe);
-            return string.IsNullOrEmpty(name) ? "다른 리다이렉트 도구" : name;
+            return string.IsNullOrEmpty(name) ? "__OTHER__" : name;
         }
 
         public static void RegisterHkcu(string redirectorExePath, string uninstallerExePath, bool handleHolographic)
@@ -350,6 +417,12 @@ namespace EdgeRedirector.Shared
                 using (RegistryKey iconKey = progIdKey.CreateSubKey("DefaultIcon"))
                 {
                     iconKey.SetValue(null, icon, RegistryValueKind.String);
+                }
+                using (RegistryKey appInfoKey = progIdKey.CreateSubKey("Application"))
+                {
+                    appInfoKey.SetValue("ApplicationName", AppName, RegistryValueKind.String);
+                    appInfoKey.SetValue("ApplicationDescription", "Redirects microsoft-edge: links to your system default browser.", RegistryValueKind.String);
+                    appInfoKey.SetValue("ApplicationIcon", icon, RegistryValueKind.String);
                 }
                 using (RegistryKey cmdKey = progIdKey.CreateSubKey(@"shell\open\command"))
                 {
@@ -574,13 +647,21 @@ namespace EdgeRedirector.Shared
                     {
                         resStream.CopyTo(fs);
                     }
-                    if (File.Exists(pfExe))
+                    try
                     {
-                        File.Replace(tempExe, pfExe, null);
+                        if (File.Exists(pfExe))
+                        {
+                            File.Replace(tempExe, pfExe, null);
+                        }
+                        else
+                        {
+                            File.Move(tempExe, pfExe);
+                        }
                     }
-                    else
+                    catch
                     {
-                        File.Move(tempExe, pfExe);
+                        try { if (File.Exists(tempExe)) File.Delete(tempExe); } catch { }
+                        throw;
                     }
                 }
 

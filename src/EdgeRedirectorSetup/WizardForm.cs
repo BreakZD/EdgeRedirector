@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -43,6 +44,8 @@ namespace EdgeRedirectorSetup
         private bool _suppressLangEvent;
         private bool _settingsOpened;
         private bool _copiedClicked;
+        private bool _holoExpanded;
+        private bool _ifeoExpanded;
         private int _uninstallExitCode;
 
         private Font _stepFontActive;
@@ -204,11 +207,11 @@ namespace EdgeRedirectorSetup
                 }
                 else
                 {
-                    MessageBox.Show(
+                    ShowLocalizedDialog(
                         Strings.T("uninstall.not_installed"),
                         Strings.T("uninstall.info_title"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
+                        false,
+                        SystemIcons.Information);
                     Load += delegate { Close(); };
                 }
             }
@@ -502,7 +505,8 @@ namespace EdgeRedirectorSetup
             _btnHoloToggle.Cursor = Cursors.Hand;
             _btnHoloToggle.Click += delegate
             {
-                _holoPanel.Visible = !_holoPanel.Visible;
+                _holoExpanded = !_holoExpanded;
+                _holoPanel.Visible = _holoExpanded;
                 UpdateHoloToggleText();
             };
             p.Controls.Add(_btnHoloToggle);
@@ -527,28 +531,28 @@ namespace EdgeRedirectorSetup
 
             _lblW3Heading = AddHeading(p, "", 28, 24, 548);
 
-            Panel changeCard = MakeCard(28, 68, 548, 152, Color.FromArgb(248, 250, 253), BorderGray);
+            Panel changeCard = MakeCard(28, 68, 548, 178, Color.FromArgb(248, 250, 253), BorderGray);
             _lblW3ChangeTitle = MakeLabel("", 18, 14, 512, 26, TextPrimary);
             _lblW3ChangeTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
             changeCard.Controls.Add(_lblW3ChangeTitle);
 
-            _lblW3Change1 = MakeLabel("", 22, 48, 506, 26, TextPrimary);
+            _lblW3Change1 = MakeLabel("", 22, 48, 506, 24, TextPrimary);
             changeCard.Controls.Add(_lblW3Change1);
 
-            _lblW3Change2 = MakeLabel("", 22, 78, 506, 26, TextPrimary);
+            _lblW3Change2 = MakeLabel("", 22, 76, 506, 24, TextPrimary);
             changeCard.Controls.Add(_lblW3Change2);
 
-            _lblSummaryBrowser = MakeLabel("", 22, 112, 506, 26, AccentBlue);
+            _lblSummaryBrowser = MakeLabel("", 22, 110, 506, 24, AccentBlue);
             _lblSummaryBrowser.Font = new Font("Malgun Gothic", 9.3f, FontStyle.Bold, GraphicsUnit.Point);
             changeCard.Controls.Add(_lblSummaryBrowser);
 
+            _lblSummaryHolo = MakeLabel("", 22, 140, 506, 22, TextMuted);
+            _lblSummaryHolo.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
+            changeCard.Controls.Add(_lblSummaryHolo);
+
             p.Controls.Add(changeCard);
 
-            _lblSummaryHolo = MakeLabel("", 30, 230, 544, 24, TextMuted);
-            _lblSummaryHolo.Font = new Font("Malgun Gothic", 8.6f, FontStyle.Regular, GraphicsUnit.Point);
-            p.Controls.Add(_lblSummaryHolo);
-
-            Panel safeCard = MakeCard(28, 264, 548, 136, SuccessBg, SuccessBorder);
+            Panel safeCard = MakeCard(28, 266, 548, 134, SuccessBg, SuccessBorder);
             _lblW3SafeTitle = MakeLabel("", 18, 14, 512, 26, Color.FromArgb(24, 96, 48));
             _lblW3SafeTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
             safeCard.Controls.Add(_lblW3SafeTitle);
@@ -612,14 +616,16 @@ namespace EdgeRedirectorSetup
             _btnOpenDefaultApps.Click += OnOpenDefaultApps;
             _pnlManualGuide.Controls.Add(_btnOpenDefaultApps);
 
-            _lblManualStatus = MakeLabel("", 274, 64, 258, 40, TextMuted);
+            _lblManualStatus = MakeLabel("", 274, 66, 258, 34, TextMuted);
+            _lblManualStatus.TextAlign = ContentAlignment.MiddleLeft;
             _lblManualStatus.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
             _pnlManualGuide.Controls.Add(_lblManualStatus);
 
-            _lblStep1 = MakeLabel("", 18, 114, 426, 26, TextPrimary);
+            _lblStep1 = MakeLabel("", 18, 108, 428, 34, TextPrimary);
+            _lblStep1.TextAlign = ContentAlignment.MiddleLeft;
             _pnlManualGuide.Controls.Add(_lblStep1);
 
-            _btnCopyAppName = MakeButton("", 452, 110, 78, 28, false);
+            _btnCopyAppName = MakeButton("", 452, 111, 78, 28, false);
             _btnCopyAppName.Click += delegate
             {
                 try
@@ -658,7 +664,8 @@ namespace EdgeRedirectorSetup
             _btnIfeoToggle.Cursor = Cursors.Hand;
             _btnIfeoToggle.Click += delegate
             {
-                _pnlIfeoBody.Visible = !_pnlIfeoBody.Visible;
+                _ifeoExpanded = !_ifeoExpanded;
+                _pnlIfeoBody.Visible = _ifeoExpanded;
                 UpdateIfeoToggleText();
             };
             _pnlAdvancedIfeo.Controls.Add(_btnIfeoToggle);
@@ -743,11 +750,11 @@ namespace EdgeRedirectorSetup
             _btnMaintRemove = MakeButton("", 20, 30, 254, 44, _forceUninstallMode);
             _btnMaintRemove.Click += delegate
             {
-                DialogResult ans = MessageBox.Show(
+                DialogResult ans = ShowLocalizedDialog(
                     Strings.T("maint.confirm_msg"),
                     Strings.T("maint.confirm_title"),
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question);
+                    true,
+                    SystemIcons.Question);
                 if (ans == DialogResult.Yes)
                 {
                     ShowPage(WizardPage.UninstallProgress);
@@ -823,12 +830,16 @@ namespace EdgeRedirectorSetup
             _lblW1RowBrowserVal.ForeColor = (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge) ? WarnText : TextPrimary;
             _lblW1RowEdgeVal.Text = _diag.EdgeInstalled ? Strings.T("w1.edge.installed") : Strings.T("w1.edge.missing");
             _lblW1RowEdgeVal.ForeColor = TextPrimary;
-            _lblW1RowLinkVal.Text = _diag.ProtocolPointsToUs
+            _lblW1RowLinkVal.Text = _diag.ProtocolRedirectActive
                 ? Strings.T("w1.link.connected")
-                : (_diag.EdgeInstalled ? Strings.T("w1.link.edge") : Strings.T("w1.link.none"));
-            _lblW1RowLinkVal.ForeColor = _diag.ProtocolPointsToUs ? SuccessBorder : AccentBlue;
+                : (_diag.NeedsDefaultAppsConfirmation
+                    ? Strings.T("w1.link.pending_confirm")
+                    : (_diag.EdgeInstalled ? Strings.T("w1.link.edge") : Strings.T("w1.link.none")));
+            _lblW1RowLinkVal.ForeColor = _diag.ProtocolRedirectActive
+                ? SuccessBorder
+                : (_diag.NeedsDefaultAppsConfirmation ? WarnText : AccentBlue);
             _lblW1RowConflictVal.Text = (_diag.IfeoStatus == IfeoState.Conflict)
-                ? Strings.F("w1.conflict.yes", _diag.IfeoConflictDetail)
+                ? Strings.F("w1.conflict.yes", RegistryManager.FormatIfeoConflictDetail(_diag))
                 : Strings.T("w1.conflict.no");
             _lblW1RowConflictVal.ForeColor = (_diag.IfeoStatus == IfeoState.Conflict) ? WarnText : TextPrimary;
             _lblW1Footer.Text = Strings.T("w1.footer");
@@ -930,12 +941,12 @@ namespace EdgeRedirectorSetup
 
         private void UpdateHoloToggleText()
         {
-            _btnHoloToggle.Text = Strings.T(_holoPanel.Visible ? "w2.holo_toggle_hide" : "w2.holo_toggle_show");
+            _btnHoloToggle.Text = Strings.T(_holoExpanded ? "w2.holo_toggle_hide" : "w2.holo_toggle_show");
         }
 
         private void UpdateIfeoToggleText()
         {
-            _btnIfeoToggle.Text = Strings.T(_pnlIfeoBody.Visible ? "w4.ifeo_toggle_hide" : "w4.ifeo_toggle_show");
+            _btnIfeoToggle.Text = Strings.T(_ifeoExpanded ? "w4.ifeo_toggle_hide" : "w4.ifeo_toggle_show");
         }
 
         private void ShowPage(WizardPage page)
@@ -1136,11 +1147,11 @@ namespace EdgeRedirectorSetup
                     string selected = BrowserResolver.NormalizePathSafe(ofd.FileName);
                     if (BrowserResolver.IsBlockedTarget(selected, null))
                     {
-                        MessageBox.Show(
+                        ShowLocalizedDialog(
                             Strings.T("w2.blocked_msg"),
                             Strings.T("w2.blocked_title"),
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
+                            false,
+                            SystemIcons.Information);
                         return;
                     }
                     SelectOrAddBrowserInCombo(selected);
@@ -1178,20 +1189,20 @@ namespace EdgeRedirectorSetup
                 BrowserInfo sel = _cbBrowsers.SelectedItem as BrowserInfo;
                 if (sel == null || string.IsNullOrEmpty(sel.ExePath) || !File.Exists(sel.ExePath))
                 {
-                    MessageBox.Show(
+                    ShowLocalizedDialog(
                         Strings.T("w2.need_browser_msg"),
                         Strings.T("w2.need_browser_title"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
+                        false,
+                        SystemIcons.Information);
                     return false;
                 }
                 if (BrowserResolver.IsBlockedTarget(sel.ExePath, null))
                 {
-                    MessageBox.Show(
+                    ShowLocalizedDialog(
                         Strings.T("w2.blocked_msg"),
                         Strings.T("w2.blocked_title"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
+                        false,
+                        SystemIcons.Information);
                     return false;
                 }
                 _config.Mode = "custom";
@@ -1253,13 +1264,14 @@ namespace EdgeRedirectorSetup
                     _btnCancel.Enabled = true;
                     if (error != null)
                     {
+                        string friendlyErr = FormatExceptionForUser(error);
                         _pbInstall.Value = 0;
-                        AppendLog(_txtInstallLog, Strings.F("w4.install_err_log", error.Message));
-                        MessageBox.Show(
-                            Strings.F("w4.install_err_msg", error.Message),
+                        AppendLog(_txtInstallLog, Strings.F("w4.install_err_log", friendlyErr));
+                        ShowLocalizedDialog(
+                            Strings.F("w4.install_err_msg", friendlyErr),
                             Strings.T("w4.install_err_title"),
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
+                            false,
+                            SystemIcons.Warning);
                         _btnBack.Enabled = true;
                     }
                     else
@@ -1280,7 +1292,7 @@ namespace EdgeRedirectorSetup
         private void UpdateInstallResultCards()
         {
             string targetName = GetFriendlyTargetBrowserName();
-            if (_diag.ProtocolPointsToUs)
+            if (_diag.ProtocolRedirectActive)
             {
                 _pollTimer.Stop();
                 _pnlManualGuide.Visible = false;
@@ -1301,7 +1313,7 @@ namespace EdgeRedirectorSetup
         private void OnPollAssociation(object sender, EventArgs e)
         {
             DiagnosticInfo fresh = RegistryManager.Diagnose();
-            if (fresh.ProtocolPointsToUs)
+            if (fresh.ProtocolRedirectActive)
             {
                 _diag = fresh;
                 UpdateInstallResultCards();
@@ -1311,22 +1323,40 @@ namespace EdgeRedirectorSetup
 
         private void OnOpenDefaultApps(object sender, EventArgs e)
         {
-            try
+            bool opened = false;
+            string[] uris = new string[]
             {
-                ProcessStartInfo psi = new ProcessStartInfo();
-                psi.FileName = "ms-settings:defaultapps";
-                psi.UseShellExecute = true;
-                Process.Start(psi);
+                "ms-settings:defaultapps?registeredAppUser=EdgeRedirector",
+                "ms-settings:defaultapps"
+            };
+            for (int i = 0; i < uris.Length; i++)
+            {
+                try
+                {
+                    ProcessStartInfo psi = new ProcessStartInfo();
+                    psi.FileName = uris[i];
+                    psi.UseShellExecute = true;
+                    Process.Start(psi);
+                    opened = true;
+                    break;
+                }
+                catch
+                {
+                }
+            }
+
+            if (opened)
+            {
                 _settingsOpened = true;
                 _lblManualStatus.Text = Strings.T("w4.opened_settings");
             }
-            catch
+            else
             {
-                MessageBox.Show(
+                ShowLocalizedDialog(
                     Strings.T("w4.settings_fail"),
                     Strings.T("w4.settings_fail_title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                    false,
+                    SystemIcons.Information);
             }
         }
 
@@ -1335,11 +1365,11 @@ namespace EdgeRedirectorSetup
             _diag = RegistryManager.Diagnose();
             if (_diag.IfeoStatus == IfeoState.Conflict)
             {
-                MessageBox.Show(
-                    Strings.F("w4.ifeo_conflict_msg", _diag.IfeoConflictDetail),
+                ShowLocalizedDialog(
+                    Strings.F("w4.ifeo_conflict_msg", RegistryManager.FormatIfeoConflictDetail(_diag)),
                     Strings.T("w4.ifeo_conflict_title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                    false,
+                    SystemIcons.Information);
                 return;
             }
 
@@ -1387,15 +1417,15 @@ namespace EdgeRedirectorSetup
                         _diag = RegistryManager.Diagnose();
                         UpdateInstallResultCards();
                         AppendLog(_txtInstallLog, Strings.T("w4.ifeo_ok_log"));
-                        MessageBox.Show(Strings.T("w4.ifeo_ok_msg"), "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ShowLocalizedDialog(Strings.T("w4.ifeo_ok_msg"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
                     }
                     else if (exitCode == 6)
                     {
-                        MessageBox.Show(Strings.T("w4.ifeo_conflict_code6"), "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ShowLocalizedDialog(Strings.T("w4.ifeo_conflict_code6"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
                     }
                     else
                     {
-                        MessageBox.Show(Strings.F("w4.ifeo_fail_msg", exitCode), "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        ShowLocalizedDialog(Strings.F("w4.ifeo_fail_msg", exitCode), Strings.T("uninstall.info_title"), false, SystemIcons.Warning);
                     }
                 });
             });
@@ -1406,7 +1436,7 @@ namespace EdgeRedirectorSetup
         private void UpdateFinishLabels()
         {
             string target = GetFriendlyTargetBrowserName();
-            if (_diag.ProtocolPointsToUs)
+            if (_diag.ProtocolRedirectActive)
             {
                 _lblFinishStatus.Text = Strings.F("w5.status_ok", target);
                 _lblFinishStatus.ForeColor = Color.FromArgb(24, 96, 48);
@@ -1422,21 +1452,213 @@ namespace EdgeRedirectorSetup
 
         private void OnRunTestClick(object sender, EventArgs e)
         {
+            _diag = RegistryManager.Diagnose();
+            UpdateFinishLabels();
+
+            if (!_diag.ProtocolRedirectActive)
+            {
+                DialogResult openNow = ShowLocalizedDialog(
+                    Strings.T("w5.test_not_connected"),
+                    Strings.T("w5.test_fail_title"),
+                    true,
+                    SystemIcons.Information);
+                if (openNow == DialogResult.Yes)
+                {
+                    _installDone = true;
+                    ShowPage(WizardPage.InstallAndVerify);
+                    UpdateInstallResultCards();
+                    OnOpenDefaultApps(this, EventArgs.Empty);
+                }
+                return;
+            }
+
             try
             {
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = "microsoft-edge:https://example.com/";
                 psi.UseShellExecute = true;
-                Process.Start(psi);
+                using (Process proc = Process.Start(psi))
+                {
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    Strings.F("w5.test_fail", ex.Message),
+                ShowLocalizedDialog(
+                    Strings.F("w5.test_fail", FormatExceptionForUser(ex)),
                     Strings.T("w5.test_fail_title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                    false,
+                    SystemIcons.Information);
             }
+        }
+
+        private string FormatExceptionForUser(Exception ex)
+        {
+            Win32Exception wex = ex as Win32Exception;
+            if (wex == null && ex != null)
+            {
+                wex = ex.InnerException as Win32Exception;
+            }
+            if (wex != null)
+            {
+                if (wex.NativeErrorCode == 1155)
+                {
+                    return Strings.T(_diag.EdgeInstalled ? "err.no_association_edge_installed" : "err.no_association");
+                }
+                if (wex.NativeErrorCode == 1223)
+                {
+                    return Strings.T("err.canceled");
+                }
+                return Strings.F("err.win32_code", wex.NativeErrorCode);
+            }
+            if (ex == null)
+            {
+                return Strings.F("err.win32_code", -1);
+            }
+            return ex.GetType().Name;
+        }
+
+        private DialogResult ShowLocalizedDialog(string message, string title, bool isQuestion, Icon dialogIcon)
+        {
+            using (Form dlg = CreateLocalizedDialog(message, title, isQuestion, dialogIcon))
+            {
+                return dlg.ShowDialog(this);
+            }
+        }
+
+        private Form CreateLocalizedDialog(string message, string title, bool isQuestion, Icon dialogIcon)
+        {
+            Form dlg = new Form();
+            dlg.SuspendLayout();
+            dlg.Text = title;
+            Font dlgFont = new Font("Malgun Gothic", 9.4f, FontStyle.Regular, GraphicsUnit.Point);
+            dlg.Font = dlgFont;
+            dlg.BackColor = Color.White;
+            dlg.ForeColor = TextPrimary;
+            dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+            dlg.MaximizeBox = false;
+            dlg.MinimizeBox = false;
+            dlg.ShowInTaskbar = false;
+            dlg.StartPosition = FormStartPosition.CenterParent;
+            if (_appIcon != null)
+            {
+                dlg.Icon = _appIcon;
+            }
+
+            // Use explicit DPI ratio so we NEVER double-scale measured height at 125%/150%/200% DPI.
+            float scale = (DeviceDpi > 0) ? (DeviceDpi / 96.0f) : 1.0f;
+            int padX = (int)Math.Round(24 * scale);
+            int padY = (int)Math.Round(22 * scale);
+            int iconSz = (int)Math.Round(32 * scale);
+            int gapX = (int)Math.Round(16 * scale);
+            int textWidth = (int)Math.Round(384 * scale);
+            int dlgWidth = padX + iconSz + gapX + textWidth + padX;
+
+            PictureBox pbIcon = new PictureBox();
+            pbIcon.Bounds = new Rectangle(padX, padY, iconSz, iconSz);
+            pbIcon.SizeMode = PictureBoxSizeMode.Zoom;
+            if (dialogIcon != null)
+            {
+                pbIcon.Image = dialogIcon.ToBitmap();
+            }
+            dlg.Controls.Add(pbIcon);
+
+            Size measured = TextRenderer.MeasureText(
+                message ?? string.Empty,
+                dlgFont,
+                new Size(textWidth, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl);
+            int maxBodyH = Math.Max((int)Math.Round(160 * scale), Screen.FromControl(this).WorkingArea.Height - (int)Math.Round(200 * scale));
+            int textHeight = Math.Min(maxBodyH, Math.Max((int)Math.Round(48 * scale), measured.Height + (int)Math.Round(12 * scale)));
+
+            if (measured.Height > maxBodyH)
+            {
+                TextBox txtMsg = new TextBox();
+                txtMsg.Multiline = true;
+                txtMsg.ReadOnly = true;
+                txtMsg.BorderStyle = BorderStyle.None;
+                txtMsg.BackColor = Color.White;
+                txtMsg.ForeColor = TextPrimary;
+                txtMsg.ScrollBars = ScrollBars.Vertical;
+                txtMsg.Text = (message ?? string.Empty).Replace("\n", Environment.NewLine);
+                txtMsg.Bounds = new Rectangle(padX + iconSz + gapX, padY, textWidth, textHeight);
+                dlg.Controls.Add(txtMsg);
+            }
+            else
+            {
+                Label lblMsg = MakeLabel(message ?? string.Empty, padX + iconSz + gapX, padY, textWidth, textHeight, TextPrimary);
+                dlg.Controls.Add(lblMsg);
+            }
+
+            int footerH = (int)Math.Round(56 * scale);
+            int bodyBottom = Math.Max(padY + iconSz, padY + textHeight) + (int)Math.Round(18 * scale);
+
+            Panel dlgFooter = new Panel();
+            dlgFooter.Size = new Size(dlgWidth, footerH);
+            dlgFooter.BackColor = Color.FromArgb(248, 249, 251);
+            dlgFooter.Dock = DockStyle.Bottom;
+
+            Panel sep = new Panel();
+            sep.Dock = DockStyle.Top;
+            sep.Height = 1;
+            sep.BackColor = BorderGray;
+            dlgFooter.Controls.Add(sep);
+
+            FlowLayoutPanel btnBar = new FlowLayoutPanel();
+            btnBar.Dock = DockStyle.Right;
+            btnBar.FlowDirection = FlowDirection.RightToLeft;
+            btnBar.AutoSize = true;
+            btnBar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnBar.WrapContents = false;
+            btnBar.Padding = new Padding(0, (int)Math.Round(11 * scale), (int)Math.Round(18 * scale), (int)Math.Round(11 * scale));
+
+            int btnW = (int)Math.Round(94 * scale);
+            int btnH = (int)Math.Round(32 * scale);
+            int btnGap = (int)Math.Round(8 * scale);
+
+            if (isQuestion)
+            {
+                Button btnNo = MakeButton(Strings.T("btn.no"), 0, 0, btnW, btnH, false);
+                btnNo.Margin = new Padding(btnGap, 0, 0, 0);
+                btnNo.DialogResult = DialogResult.No;
+
+                Button btnYes = MakeButton(Strings.T("btn.yes"), 0, 0, btnW, btnH, true);
+                btnYes.Margin = new Padding(btnGap, 0, 0, 0);
+                btnYes.DialogResult = DialogResult.Yes;
+
+                btnBar.Controls.Add(btnNo);
+                btnBar.Controls.Add(btnYes);
+                dlg.AcceptButton = btnYes;
+                dlg.CancelButton = btnNo;
+            }
+            else
+            {
+                Button btnOk = MakeButton(Strings.T("btn.ok"), 0, 0, btnW, btnH, true);
+                btnOk.Margin = new Padding(btnGap, 0, 0, 0);
+                btnOk.DialogResult = DialogResult.OK;
+                btnBar.Controls.Add(btnOk);
+                dlg.AcceptButton = btnOk;
+                dlg.CancelButton = btnOk;
+            }
+
+            dlgFooter.Controls.Add(btnBar);
+            dlg.Controls.Add(dlgFooter);
+
+            dlg.AutoScaleMode = AutoScaleMode.None;
+            dlg.ClientSize = new Size(dlgWidth, bodyBottom + footerH);
+            dlg.ResumeLayout(false);
+            dlg.PerformLayout();
+
+            dlg.Disposed += delegate
+            {
+                if (pbIcon.Image != null)
+                {
+                    Image img = pbIcon.Image;
+                    pbIcon.Image = null;
+                    img.Dispose();
+                }
+                dlgFont.Dispose();
+            };
+            return dlg;
         }
 
         private void ExecuteUninstall()
@@ -1618,6 +1840,7 @@ namespace EdgeRedirectorSetup
             }
             else if (screenName == "browser")
             {
+                _holoExpanded = true;
                 _holoPanel.Visible = true;
                 UpdateHoloToggleText();
                 ShowPage(WizardPage.BrowserSelect);
@@ -1634,6 +1857,8 @@ namespace EdgeRedirectorSetup
                 _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_auto");
                 _pnlManualGuide.Visible = false;
                 _pnlAdvancedIfeo.Visible = false;
+                _diag.ProtocolPointsToUs = true;
+                _diag.ProtocolRedirectActive = true;
                 _lblAutoSuccessText.Text = Strings.F("w4.ok_body", GetFriendlyTargetBrowserName());
                 _pnlAutoSuccess.Visible = true;
                 ShowPage(WizardPage.InstallAndVerify);
@@ -1646,6 +1871,7 @@ namespace EdgeRedirectorSetup
                 _pnlAutoSuccess.Visible = false;
                 _pnlManualGuide.Visible = true;
                 _pnlAdvancedIfeo.Visible = true;
+                _ifeoExpanded = true;
                 _pnlIfeoBody.Visible = true;
                 UpdateIfeoToggleText();
                 ShowPage(WizardPage.InstallAndVerify);
@@ -1653,8 +1879,10 @@ namespace EdgeRedirectorSetup
             else if (screenName == "finish")
             {
                 _diag.ProtocolPointsToUs = true;
+                _diag.ProtocolRedirectActive = true;
                 ShowPage(WizardPage.Finish);
                 _diag.ProtocolPointsToUs = true;
+                _diag.ProtocolRedirectActive = true;
                 UpdateFinishLabels();
             }
             else if (screenName == "maintenance")
@@ -1677,9 +1905,16 @@ namespace EdgeRedirectorSetup
         {
             _diag.EdgeInstalled = false;
             _diag.ProtocolPointsToUs = false;
+            _diag.ProtocolRedirectActive = false;
+            _diag.NeedsDefaultAppsConfirmation = false;
             _diag.IfeoStatus = IfeoState.None;
             _diag.IfeoConflictDetail = string.Empty;
+            _diag.IfeoConflictErrorType = string.Empty;
             ApplyLanguage();
+        }
+        public Form QaCreateSampleDialog(string messageKey, string titleKey, bool isQuestion)
+        {
+            return CreateLocalizedDialog(Strings.T(messageKey), Strings.T(titleKey), isQuestion, SystemIcons.Information);
         }
 #endif
     }

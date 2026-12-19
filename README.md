@@ -9,7 +9,7 @@
 In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widgets**, and similar system UIs use the `microsoft-edge:` protocol instead of your default browser. If you use Chrome, Firefox, Brave, Vivaldi, or Naver Whale — or if you uninstalled Edge — those links either force Edge open or show an error dialog.
 
 **EdgeRedirector** fixes this cleanly in under 30 seconds:
-- **Single zero-dependency EXE** (~450 KB, including multi-resolution Fluent icon) built with inbox Windows `.NET Framework 4.x`.
+- **Single zero-dependency EXE** (~450 KB, including multi-resolution Fluent icon) built with built-in Windows `.NET Framework 4.x`.
 - **No background process** — zero services, tray icons, or startup entries.
 - **No admin rights required** for normal setup (writes only per-user `HKCU` entries).
 - **Bilingual GUI** — **English** default, switch live to **한국어** anytime in the sidebar.
@@ -35,9 +35,9 @@ In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widget
 |---|---|
 | ![Welcome screen in English](docs/screenshots/01_welcome_en.png) | ![Welcome screen in Korean](docs/screenshots/02_welcome_ko.png) |
 
-| Windows Default Apps Guide (Step 4) | Redirect Test & Uninstall Info (Step 5) |
+| Windows Default apps Guide (Step 4) | Redirect Test & Uninstall Info (Step 5) |
 |---|---|
-| ![Default Apps 3-step guide](docs/screenshots/03_default_apps_guide_en.png) | ![Finish and test screen](docs/screenshots/04_finish_ko.png) |
+| ![Default apps 3-step guide](docs/screenshots/03_default_apps_guide_en.png) | ![Finish and test screen](docs/screenshots/04_finish_en.png) |
 
 ---
 
@@ -52,7 +52,7 @@ Double-click `EdgeRedirectorSetup.exe`.
 
 > **Windows SmartScreen notice:** Because this is a free, unsigned open-source tool, Windows may display *"Windows protected your PC"*. Click **More info → Run anyway** to launch it. (If you prefer, you can inspect the source and compile it yourself in seconds using [`build.ps1`](build.ps1).)
 
-To switch languages, use the **`Language / 언어`** dropdown in the top-left sidebar (**English** or **한국어**) at any time.
+To switch languages, use the **`Language`** dropdown in the top-left sidebar (**English** or **한국어**) at any time.
 
 ### 3. Follow the 5 Simple Steps
 
@@ -65,12 +65,12 @@ To switch languages, use the **`Language / 언어`** dropdown in the top-left si
 4. **Install & Connect**:
    - **If Edge is not installed:** Windows usually connects `EdgeRedirector` automatically — you will immediately see a green **"All set!"** card.
    - **If Windows asks for confirmation once:** Click **Open Windows Default Apps** and complete 3 quick clicks:
-     1. In the top search box, type **`EdgeRedirector`** (use the **`Copy`** button right next to step 1!) and click it.
-     2. Find and click **`MICROSOFT-EDGE`**.
-     3. Replace **Edge** with **`EdgeRedirector`** and click **Set default**.
+     1. In the top search box, type **`"EdgeRedirector"`** (use the **`Copy`** button right next to step 1!) and click the result.
+     2. Find and click **`"MICROSOFT-EDGE"`**.
+     3. Select **`"EdgeRedirector"`** (instead of Edge) and click **Set default**.
    - Return to the setup window — status updates automatically when connected.
    - *(Advanced, Edge-installed PCs only)* If the 3 steps above still open Edge, expand **Only if the 3 steps above still open Edge** to apply the optional admin-gated IFEO redirect helper.
-5. **Test & Finish**: Click **Click here to test redirecting now**. It safely opens `https://example.com/` through `microsoft-edge:` — if your preferred browser opens instead of Edge, setup succeeded! Click **Finish**.
+5. **Test & Finish**: Click **Test redirect now**. It safely opens `https://example.com/` through `microsoft-edge:` — if your preferred browser opens instead of Edge, setup succeeded! Click **Finish**.
 
 ---
 
@@ -143,12 +143,12 @@ Only built-in Windows 10/11 `.NET Framework 4.x csc.exe` is required (no Visual 
 
 ## 한국어 사용 설명서 (Korean Guide)
 
-Windows 11에서 **바탕 화면 Windows 추천(Spotlight)**, **시작 메뉴 검색**, **위젯** 등의 시스템 링크(`microsoft-edge:`)를 **평소 쓰는 기본 브라우저(Chrome, Firefox, Brave, Vivaldi, Naver Whale 등)**로 부드럽게 넘겨주는 단일 EXE 설치 프로그램입니다.
+Windows 11에서 **바탕 화면 Windows 추천**, **시작 메뉴 검색**, **위젯** 등의 시스템 링크(`microsoft-edge:`)를 **평소 쓰는 기본 브라우저(Chrome, Firefox, Brave, Vivaldi, Naver Whale 등)**로 자동으로 넘겨주는 단일 EXE 설치 프로그램입니다.
 
 ### 1. 다운로드 및 실행
 1. **[EdgeRedirector v0.1 릴리스 페이지](https://github.com/BreakZD/EdgeRedirector/releases/tag/v0.1)**에서 **`EdgeRedirectorSetup.exe`**를 다운로드합니다.
-2. 실행 시 Windows SmartScreen 경고(*"Windows의 PC 보호"*)가 뜨면, 코드 서명이 없는 무료 오픈소스 프로그램이기 때문이므로 **`추가 정보 → 실행`**을 눌러 진행하세요. (원하시면 [`build.ps1`](build.ps1)로 소스를 직접 확인·빌드하실 수 있습니다.)
-3. 기본 언어는 **English**입니다. 왼쪽 위 **`Language / 언어`** 드롭다운에서 **`한국어`**를 선택하면 재시작 없이 화면 전체가 즉시 한글로 바뀝니다.
+2. 실행 시 Windows SmartScreen 경고(*"Windows의 PC 보호"*)가 뜰 수 있습니다. 코드 서명이 없는 무료 오픈소스 프로그램이라 뜨는 안내이므로 **`추가 정보 → 실행`**을 눌러 진행하세요. (원하시면 [`build.ps1`](build.ps1)로 소스를 직접 확인·빌드하실 수 있습니다.)
+3. 기본 언어는 **English**입니다. 왼쪽 위 **`Language`** 드롭다운에서 **`한국어`**를 선택하면 재시작 없이 화면 전체가 즉시 한글로 바뀝니다.
 
 ### 2. 5단계 설치 따라 하기
 1. **시작 및 상태 확인**: 현재 기본 브라우저, 엣지 설치 여부, 비슷한 프로그램(`MSEdgeRedirect` 등) 감지 결과를 확인하고 **`다음`**을 누릅니다.
@@ -161,8 +161,8 @@ Windows 11에서 **바탕 화면 Windows 추천(Spotlight)**, **시작 메뉴 �
      2. 목록에서 **`MICROSOFT-EDGE`** 클릭
      3. Edge 대신 **`EdgeRedirector`** 선택 후 **`기본값 설정`** 클릭
    - 창으로 돌아오면 자동으로 연결 완료로 바뀝니다.
-   - *(엣지가 설치된 PC 고급 옵션)* 위 3단계 후에도 엣지가 열릴 때만 접혀 있는 **`위 방법대로 했는데도 안 열릴 때만 보기`**에서 **`강제 연결 적용`**(관리자 권한)을 사용하세요.
-5. **확인 및 마무리**: **`지금 잘 열리는지 눌러서 확인하기`** 버튼을 눌러 엣지 대신 평소 쓰는 브라우저에 `example.com` 안내 창이 열리면 성공입니다. **`끝내기`**를 누르세요.
+   - *(엣지가 설치된 PC 고급 옵션)* 위 3단계 후에도 계속 엣지로 열릴 때만 접혀 있는 **`위 3단계 후에도 계속 엣지로 열릴 때만 보기`**에서 **`강제 연결 적용`**(관리자 권한)을 사용하세요.
+5. **확인 및 마무리**: **`지금 잘 열리는지 눌러서 확인하기`** 버튼을 눌러 엣지 대신 평소 쓰는 브라우저에 `example.com` 테스트 페이지가 열리면 성공입니다. **`끝내기`**를 누르세요.
 
 ### 3. 설정 변경 및 완전 삭제
 - **설치된 앱에서 제거**: **`시작 → 설정 → 앱 → 설치된 앱 → EdgeRedirector → 제거`**
@@ -170,7 +170,7 @@ Windows 11에서 **바탕 화면 Windows 추천(Spotlight)**, **시작 메뉴 �
 
 ### 4. 자주 묻는 질문
 - **컴퓨터가 느려지거나 백그라운드에 상주하나요?** → 아니요. 링크를 클릭할 때만 잠깐 실행되고 즉시 종료됩니다.
-- **기존 브라우저·즐겨찾기·윈도우 파일은 안전한가요?** → 네. 관리자 권한 없이 내 계정 전용 설정만 바꾸며, `http` / `https` 웹 주소만 허용하고 위험한 스킴(`file:`, `javascript:`, `edge://` 등)과 무한 루프를 차단합니다.
+- **기존 브라우저·즐겨찾기·윈도우 파일은 안전한가요?** → 네. 관리자 권한 없이 내 계정 전용 설정만 바꾸며, `http` / `https` 웹 주소만 허용하고 위험한 주소 형식(`file:`, `javascript:`, `edge://` 등)과 무한 루프를 차단합니다.
 - **다른 도구(`MSEdgeRedirect`)가 이미 설치돼 있다면?** → 1단계에서 자동으로 알려주며, 기존 도구의 설정을 절대 덮어쓰거나 삭제하지 않습니다.
 
 ---

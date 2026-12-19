@@ -296,10 +296,17 @@ namespace EdgeRedirector.Tests
 
         private static void TestRegistryDiagnosticsReadOnly()
         {
-            Console.WriteLine("[Group] RegistryManager read-only diagnostics");
+            Console.WriteLine("[Group] RegistryManager read-only diagnostics & UserChoice alignment");
             DiagnosticInfo diag = RegistryManager.Diagnose();
             AssertTrue("InstallDir ends with EdgeRedirector", diag.InstallDir.EndsWith("EdgeRedirector", StringComparison.OrdinalIgnoreCase));
-            Console.WriteLine("  [INFO] EdgeInstalled=" + diag.EdgeInstalled + ", IfeoStatus=" + diag.IfeoStatus + " (" + diag.IfeoConflictDetail + "), ProtocolPointsToUs=" + diag.ProtocolPointsToUs);
+            AssertTrue("Both UserChoice empty => aligned", RegistryManager.IsUserChoiceAlignedWithUs("", ""));
+            AssertTrue("Stale UserChoiceLatest=MSEdgeHTM => NOT aligned", !RegistryManager.IsUserChoiceAlignedWithUs("MSEdgeHTM", "MSEdgeHTM"));
+            AssertTrue("Legacy UserChoice=MSEdgeHTM (no latest) => NOT aligned", !RegistryManager.IsUserChoiceAlignedWithUs("MSEdgeHTM", ""));
+            AssertTrue("UserChoiceLatest=EdgeRedirector.URL => aligned", RegistryManager.IsUserChoiceAlignedWithUs("", "EdgeRedirector.URL"));
+            AssertTrue("UserChoiceLatest=EdgeRedirector.URL overrides stale legacy MSEdgeHTM", RegistryManager.IsUserChoiceAlignedWithUs("MSEdgeHTM", "EdgeRedirector.URL"));
+            AssertTrue("UserChoiceLatest=MSEdgeHTM overrides legacy EdgeRedirector.URL", !RegistryManager.IsUserChoiceAlignedWithUs("EdgeRedirector.URL", "MSEdgeHTM"));
+            AssertTrue("UserChoiceLatest case/whitespace trimmed", RegistryManager.IsUserChoiceAlignedWithUs("", " edgeredirector.url "));
+            Console.WriteLine("  [INFO] EdgeInstalled=" + diag.EdgeInstalled + ", IfeoStatus=" + diag.IfeoStatus + " (" + diag.IfeoConflictDetail + "), ProtocolPointsToUs=" + diag.ProtocolPointsToUs + ", NeedsConfirm=" + diag.NeedsDefaultAppsConfirmation);
         }
 
         private static void TestEdgeRedirectorArgParsing()
@@ -325,6 +332,13 @@ namespace EdgeRedirector.Tests
             if (err != null)
             {
                 Console.WriteLine("         " + err);
+            }
+
+            string hangulErr;
+            AssertTrue("Zero Hangul leakage in English Strings table", Strings.ValidateNoHangulInEnglish(out hangulErr));
+            if (hangulErr != null)
+            {
+                Console.WriteLine("         " + hangulErr);
             }
 
             AssertEqual("Default language is en", "en", Strings.CurrentLanguage);

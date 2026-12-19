@@ -68,13 +68,30 @@ namespace EdgeRedirector.UiQa
                         form.PerformLayout();
                         form.Refresh();
                         Application.DoEvents();
+                        System.Threading.Thread.Sleep(50);
+                        form.Refresh();
+                        Application.DoEvents();
 
                         string tag = string.Format("{0:00}_{1}_{2}", si + 1, screen, lang);
-                        ValidateTree(form, form, tag);
+                        ValidateTree(form, form, tag, lang == "en");
                         ValidateFooter(form, tag);
 
                         string pngPath = Path.Combine(outDir, tag + ".png");
                         CaptureForm(form, pngPath);
+                    }
+
+                    // Also test & capture custom localized dialog (no OS-locale buttons!)
+                    using (Form dlg = form.QaCreateSampleDialog("w5.test_not_connected", "w5.test_fail_title", true))
+                    {
+                        dlg.ShowInTaskbar = false;
+                        dlg.StartPosition = FormStartPosition.Manual;
+                        dlg.Location = new Point(-2000, -2000);
+                        dlg.Show();
+                        Application.DoEvents();
+                        string dlgTag = "09_dialog_" + lang;
+                        ValidateTree(dlg, dlg, dlgTag, lang == "en");
+                        CaptureForm(dlg, Path.Combine(outDir, dlgTag + ".png"));
+                        dlg.Close();
                     }
                 }
 
@@ -98,10 +115,10 @@ namespace EdgeRedirector.UiQa
                     form.PerformLayout(); form.Refresh(); Application.DoEvents();
                     CaptureForm(form, Path.Combine(docsShotDir, "03_default_apps_guide_en.png"));
 
-                    form.QaSetLanguage("ko");
+                    form.QaSetLanguage("en");
                     form.QaShowScreen("finish");
                     form.PerformLayout(); form.Refresh(); Application.DoEvents();
-                    CaptureForm(form, Path.Combine(docsShotDir, "04_finish_ko.png"));
+                    CaptureForm(form, Path.Combine(docsShotDir, "04_finish_en.png"));
                 }
 
                 form.Close();
@@ -158,13 +175,22 @@ namespace EdgeRedirector.UiQa
             }
         }
 
-        private static void ValidateTree(Control rootForm, Control parent, string tag)
+        private static void ValidateTree(Control rootForm, Control parent, string tag, bool forbidHangul)
         {
             foreach (Control c in parent.Controls)
             {
                 if (!c.Visible)
                 {
                     continue;
+                }
+
+                if (forbidHangul && !(c is ComboBox) && Strings.ContainsHangul(c.Text))
+                {
+                    Fail(tag, "Hangul leaked in English UI control (" + c.GetType().Name + "): '" + Short(c.Text) + "'");
+                }
+                if (forbidHangul && (c is ComboBox) && Strings.ContainsHangul(c.Text))
+                {
+                    Fail(tag, "Hangul leaked in English ComboBox text: '" + Short(c.Text) + "'");
                 }
 
                 // Skip hidden scrollbar chrome or empty spacer panels
@@ -226,7 +252,7 @@ namespace EdgeRedirector.UiQa
 
                 if (c.HasChildren)
                 {
-                    ValidateTree(rootForm, c, tag);
+                    ValidateTree(rootForm, c, tag, forbidHangul);
                 }
             }
         }

@@ -28,6 +28,9 @@ namespace EdgeRedirectorSetup
         [STAThread]
         private static int Main(string[] args)
         {
+            ConfigStore initialCfg = ConfigStore.LoadReadOnly();
+            Strings.CurrentLanguage = initialCfg.Language;
+
             if (args != null && args.Length > 0)
             {
                 return RunCli(args);
@@ -47,7 +50,9 @@ namespace EdgeRedirectorSetup
             bool doIfeoApply = false;
             bool doIfeoRemove = false;
             bool doBrowserSet = false;
+            bool langSpecified = false;
             string browserArg = null;
+            string langArg = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -94,12 +99,29 @@ namespace EdgeRedirectorSetup
                     doBrowserSet = true;
                     browserArg = args[++i].Trim();
                 }
+                else if (lower.StartsWith("/lang=", StringComparison.Ordinal) || lower.StartsWith("--lang=", StringComparison.Ordinal))
+                {
+                    langSpecified = true;
+                    int eq = raw.IndexOf('=');
+                    langArg = raw.Substring(eq + 1).Trim().ToLowerInvariant();
+                }
+                else if (lower == "/lang" || lower == "--lang")
+                {
+                    if (i + 1 >= args.Length)
+                    {
+                        WriteCliOutput("error=missing argument for /lang");
+                        return 2;
+                    }
+                    langSpecified = true;
+                    langArg = args[++i].Trim().ToLowerInvariant();
+                }
                 else if (lower == "/?" || lower == "-h" || lower == "--help")
                 {
                     WriteCliOutput(
                         "EdgeRedirectorSetup v" + RegistryManager.Version + Environment.NewLine +
                         "Usage:" + Environment.NewLine +
-                        "  (no args)              Launch GUI setup wizard" + Environment.NewLine +
+                        "  (no args)              Launch GUI setup wizard (English default, Korean selectable)" + Environment.NewLine +
+                        "  /lang <en|ko>          Launch or run with specified UI language" + Environment.NewLine +
                         "  /S                     Silent install (preserves existing config.ini)" + Environment.NewLine +
                         "  /uninstall [/S]        Uninstall (GUI or silent)" + Environment.NewLine +
                         "  /status                Read-only status output (key=value)" + Environment.NewLine +
@@ -115,12 +137,31 @@ namespace EdgeRedirectorSetup
                 }
             }
 
+            if (langSpecified)
+            {
+                if (langArg != "en" && langArg != "ko")
+                {
+                    WriteCliOutput("error=invalid language (expected en or ko): " + langArg);
+                    return 2;
+                }
+                Strings.CurrentLanguage = langArg;
+            }
+
             // Reject mutually exclusive action flags explicitly.
             int actionCount = (doUninstall ? 1 : 0) + (doStatus ? 1 : 0) + (doIfeoApply ? 1 : 0) + (doIfeoRemove ? 1 : 0) + (doBrowserSet ? 1 : 0);
             if (actionCount > 1)
             {
                 WriteCliOutput("error=conflicting options specified");
                 return 2;
+            }
+
+            // Allow `/lang en|ko` alone to launch the GUI in the requested language.
+            if (actionCount == 0 && !silent && langSpecified)
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new WizardForm(false));
+                return 0;
             }
 
             if (doStatus)
@@ -178,6 +219,7 @@ namespace EdgeRedirectorSetup
                 try
                 {
                     ConfigStore cfg = new ConfigStore();
+                    cfg.Language = Strings.CurrentLanguage;
                     DiagnosticInfo diag = SetupEngine.Install(cfg, true, null);
                     WriteCliOutput("installed=true" + Environment.NewLine + "protocol_points_to_us=" + (diag.ProtocolPointsToUs ? "true" : "false"));
                     return 0;

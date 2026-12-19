@@ -20,6 +20,7 @@ Write-Host "Using compiler: $csc"
 
 $sharedSources = @(
     (Join-Path $root 'src\Shared\AssemblyVersion.cs'),
+    (Join-Path $root 'src\Shared\Strings.cs'),
     (Join-Path $root 'src\Shared\UrlExtractor.cs'),
     (Join-Path $root 'src\Shared\ConfigStore.cs'),
     (Join-Path $root 'src\Shared\BrowserResolver.cs'),

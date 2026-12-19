@@ -21,6 +21,7 @@ if (-not (Test-Path $csc)) {
 
 $testOut = Join-Path $buildDir 'EdgeRedirector.Tests.exe'
 $testSources = @(
+    (Join-Path $root 'src\Shared\Strings.cs'),
     (Join-Path $root 'src\Shared\UrlExtractor.cs'),
     (Join-Path $root 'src\Shared\ConfigStore.cs'),
     (Join-Path $root 'src\Shared\BrowserResolver.cs'),
@@ -66,6 +67,11 @@ Write-Host '  [PASS] Conflicting CLI flags return exit 2'
 $pBadBr = Start-Process -FilePath $setupExe -ArgumentList '/browser "C:\foo.txt"' -PassThru -Wait -WindowStyle Hidden
 if ($pBadBr.ExitCode -ne 2) { throw "Expected exit 2 for non-exe /browser, got $($pBadBr.ExitCode)" }
 Write-Host '  [PASS] Non-exe /browser returns exit 2'
+
+# Invalid /lang value -> exit 2
+$pBadLang = Start-Process -FilePath $setupExe -ArgumentList '/lang fr' -PassThru -Wait -WindowStyle Hidden
+if ($pBadLang.ExitCode -ne 2) { throw "Expected exit 2 for invalid /lang fr, got $($pBadLang.ExitCode)" }
+Write-Host '  [PASS] Invalid /lang returns exit 2'
 
 # Read-only /status pipe capture test
 $statusOut = & $setupExe /status | Out-String

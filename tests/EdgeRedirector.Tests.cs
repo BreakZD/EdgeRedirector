@@ -21,6 +21,7 @@ namespace EdgeRedirector.Tests
             TestConfigStoreRoundTrip();
             TestRegistryDiagnosticsReadOnly();
             TestEdgeRedirectorArgParsing();
+            TestLocalizationStrings();
 
             Console.WriteLine();
             Console.WriteLine("Result: " + _passed + " passed, " + _failed + " failed.");
@@ -268,6 +269,8 @@ namespace EdgeRedirector.Tests
                 cfg.CustomBrowserPath = @"C:\프로그램\내 브라우저\browser.exe";
                 cfg.FallbackBrowserPath = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
                 cfg.HandleHolographic = false;
+                AssertEqual("Default Language is en", "en", new ConfigStore().Language);
+                cfg.Language = "ko";
                 cfg.SaveToPath(tempFile);
 
                 ConfigStore loaded = ConfigStore.LoadFromPath(tempFile);
@@ -275,6 +278,12 @@ namespace EdgeRedirector.Tests
                 AssertEqual("Korean CustomBrowserPath", cfg.CustomBrowserPath, loaded.CustomBrowserPath);
                 AssertEqual("FallbackBrowserPath", cfg.FallbackBrowserPath, loaded.FallbackBrowserPath);
                 AssertTrue("HandleHolographic=false", !loaded.HandleHolographic);
+                AssertEqual("Language round-trip ko", "ko", loaded.Language);
+
+                loaded.Language = "en";
+                loaded.SaveToPath(tempFile);
+                ConfigStore loadedEn = ConfigStore.LoadFromPath(tempFile);
+                AssertEqual("Language round-trip en", "en", loadedEn.Language);
             }
             finally
             {
@@ -306,6 +315,26 @@ namespace EdgeRedirector.Tests
 
             string r3 = EdgeRedirector.Program.ExtractRemainderAfterArg0AndIfeo("\"C:\\EdgeRedirector.exe\" --ifeo-other arg");
             AssertEqual("Do NOT match --ifeo prefix substring", string.Empty, r3);
+        }
+
+        private static void TestLocalizationStrings()
+        {
+            Console.WriteLine("[Group] Localization (English default / Korean selectable)");
+            string err;
+            AssertTrue("Strings EN/KO key parity and non-empty", Strings.ValidateParity(out err));
+            if (err != null)
+            {
+                Console.WriteLine("         " + err);
+            }
+
+            AssertEqual("Default language is en", "en", Strings.CurrentLanguage);
+            string enTitle = Strings.T("w1.heading");
+            Strings.CurrentLanguage = "ko";
+            string koTitle = Strings.T("w1.heading");
+            Strings.CurrentLanguage = "invalid-lang";
+            AssertEqual("Unknown language normalizes to en", "en", Strings.CurrentLanguage);
+            AssertTrue("EN and KO strings differ", !string.Equals(enTitle, koTitle, StringComparison.Ordinal));
+            AssertEqual("English heading matches", "Welcome to EdgeRedirector Setup", enTitle);
         }
 
         private static string SanitizeLabel(string s)

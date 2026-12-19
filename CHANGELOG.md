@@ -13,7 +13,7 @@ Initial public release of **EdgeRedirector**.
   - Supports direct `microsoft-edge:https://...`, `microsoft-edge://https://...`, Spotlight/Widgets `?url=...` (including unencoded inner `?` and up to 2-pass percent-decoding), bare hosts, and IFEO multi-arg forms.
   - Strict `http` / `https` allowlist; rejects `file:`, `javascript:`, `data:`, `edge://`, `ms-settings:`, CR/LF/NUL, quotes, and leading-dash flags.
   - Multi-layer loop prevention (`EDGEREDIRECTOR_HOP` env var, self/Edge/WebView2 target blocking).
-- Beginner-friendly 5-step Korean GUI wizard with plain-language explanations, live `ms-settings:defaultapps` connection detection, copy button for quick search, and built-in redirect test.
+- Bilingual 5-step GUI setup wizard (**English** default, live **한국어** language switcher persisted in `config.ini`, plus `/lang <en|ko>` CLI option) with plain-language explanations, live `ms-settings:defaultapps` connection detection, copy button for quick search, and built-in redirect test.
 - Maintenance / Uninstall mode integrated with Windows Installed Apps (`시작 → 설정 → 앱 → 설치된 앱`) with ownership-verified cleanup and CWD-safe self-deletion.
 - Optional conflict-gated Admin IFEO helper (`HKLM\...\IFEO\msedge.exe\EdgeRedirector`, `RegistryView.Registry64`, binary pinned to `C:\Program Files\EdgeRedirector\`) that detects and refuses to overwrite third-party tools such as `MSEdgeRedirect` (`MSER1..4`).
 - Full CLI automation support (`/S`, `/uninstall`, `/status`, `/browser <path|auto>`, `/ifeo-apply`, `/ifeo-remove`) with documented exit codes (`0`–`6`) and piped stdout handling under `/target:winexe`.

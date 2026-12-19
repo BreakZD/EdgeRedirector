@@ -10,6 +10,7 @@ namespace EdgeRedirector.Shared
         public string CustomBrowserPath { get; set; }
         public string FallbackBrowserPath { get; set; }
         public bool HandleHolographic { get; set; }
+        public string Language { get; set; }
 
         public ConfigStore()
         {
@@ -17,6 +18,7 @@ namespace EdgeRedirector.Shared
             CustomBrowserPath = string.Empty;
             FallbackBrowserPath = string.Empty;
             HandleHolographic = true;
+            Language = "en";
         }
 
         public static string GetConfigPath()
@@ -86,6 +88,10 @@ namespace EdgeRedirector.Shared
                     {
                         cfg.HandleHolographic = ParseBool(val, true);
                     }
+                    else if (key == "lang")
+                    {
+                        cfg.Language = string.Equals(val, "ko", StringComparison.OrdinalIgnoreCase) ? "ko" : "en";
+                    }
                 }
             }
             catch
@@ -116,6 +122,7 @@ namespace EdgeRedirector.Shared
             sb.AppendLine("browser=" + StripLineBreaks(CustomBrowserPath ?? string.Empty));
             sb.AppendLine("fallback=" + StripLineBreaks(FallbackBrowserPath ?? string.Empty));
             sb.AppendLine("holographic=" + (HandleHolographic ? "1" : "0"));
+            sb.AppendLine("lang=" + (string.Equals(Language, "ko", StringComparison.OrdinalIgnoreCase) ? "ko" : "en"));
 
             string tempPath = path + ".tmp." + Guid.NewGuid().ToString("N");
             File.WriteAllText(tempPath, sb.ToString(), new UTF8Encoding(true));

@@ -40,13 +40,22 @@ namespace EdgeRedirectorSetup
         private bool _installDone;
         private bool _uninstallDone;
         private bool _operationRunning;
+        private bool _suppressLangEvent;
+        private bool _settingsOpened;
+        private bool _copiedClicked;
+        private int _uninstallExitCode;
+
         private Font _stepFontActive;
         private Font _stepFontDone;
         private Font _stepFontPending;
 
         // Chrome layout
         private Panel _sidebar;
+        private Label _lblSubBrand;
+        private Label _lblLangTitle;
+        private ComboBox _cbLang;
         private Label[] _stepLabels;
+        private Label _lblSidebarNote;
         private Panel _contentHost;
         private Panel _footer;
         private Button _btnBack;
@@ -63,8 +72,25 @@ namespace EdgeRedirectorSetup
         private Panel _pageMaintenance;
         private Panel _pageUninstall;
 
-        // Dynamic controls
+        // Welcome controls
+        private Label _lblW1Heading;
+        private Label _lblW1Body;
+        private Label _lblW1CardTitle;
+        private Label _lblW1RowBrowserKey;
+        private Label _lblW1RowBrowserVal;
+        private Label _lblW1RowEdgeKey;
+        private Label _lblW1RowEdgeVal;
+        private Label _lblW1RowLinkKey;
+        private Label _lblW1RowLinkVal;
+        private Label _lblW1RowConflictKey;
+        private Label _lblW1RowConflictVal;
+        private Label _lblW1Footer;
+
+        // Browser select controls
+        private Label _lblW2Heading;
+        private Label _lblW2Body;
         private RadioButton _rbAuto;
+        private Label _lblW2AutoDesc;
         private RadioButton _rbCustom;
         private ComboBox _cbBrowsers;
         private Button _btnBrowse;
@@ -72,34 +98,68 @@ namespace EdgeRedirectorSetup
         private Panel _holoPanel;
         private Button _btnHoloToggle;
         private Label _lblBrowserHint;
+
+        // Summary controls
+        private Label _lblW3Heading;
+        private Label _lblW3ChangeTitle;
+        private Label _lblW3Change1;
+        private Label _lblW3Change2;
         private Label _lblSummaryBrowser;
         private Label _lblSummaryHolo;
+        private Label _lblW3SafeTitle;
+        private Label _lblW3SafeBody;
+        private Label _lblW3Footer;
 
+        // Install controls
+        private Label _lblW4Heading;
         private ProgressBar _pbInstall;
         private TextBox _txtInstallLog;
         private Panel _pnlAutoSuccess;
+        private Label _lblOkTitle;
         private Label _lblAutoSuccessText;
         private Panel _pnlManualGuide;
+        private Label _lblManualTitle;
+        private Label _lblManualSub;
         private Label _lblManualStatus;
         private Button _btnOpenDefaultApps;
+        private Label _lblStep1;
         private Button _btnCopyAppName;
+        private Label _lblStep2;
+        private Label _lblStep3;
+        private Label _lblManualHint;
         private Panel _pnlAdvancedIfeo;
         private Button _btnIfeoToggle;
         private Panel _pnlIfeoBody;
+        private Label _lblIfeoDesc;
         private Button _btnApplyIfeo;
 
-        private Label _lblTestExpect;
+        // Finish controls
+        private Label _lblW5Heading;
         private Label _lblFinishStatus;
+        private Label _lblW5TestTitle;
+        private Label _lblTestExpect;
         private Button _btnRunTest;
-        private TextBox _txtUninstallLog;
+        private Label _lblW5RemoveTitle;
+        private Label _lblW5RemovePath;
+        private Label _lblW5Footer;
+
+        // Maintenance & uninstall controls
+        private Label _lblMaintHeading;
+        private Label _lblMaintSub;
+        private Button _btnMaintRepair;
+        private Label _lblMaintRepairDesc;
+        private Button _btnMaintRemove;
+        private Label _lblMaintRemoveDesc;
         private Label _lblUninstallTitle;
         private ProgressBar _pbUninstall;
+        private TextBox _txtUninstallLog;
 
         public WizardForm(bool uninstallMode)
         {
             _forceUninstallMode = uninstallMode;
             _diag = RegistryManager.Diagnose();
             _config = ConfigStore.LoadReadOnly();
+            _config.Language = Strings.CurrentLanguage;
             _browsers = BrowserResolver.EnumerateInstalledBrowsers();
 
             InitializeChrome();
@@ -109,9 +169,11 @@ namespace EdgeRedirectorSetup
             _pollTimer.Interval = 1500;
             _pollTimer.Tick += OnPollAssociation;
 
-            _stepFontActive = new Font("Malgun Gothic", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
-            _stepFontDone = new Font("Malgun Gothic", 9.2f, FontStyle.Regular, GraphicsUnit.Point);
-            _stepFontPending = new Font("Malgun Gothic", 9.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _stepFontActive = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
+            _stepFontDone = new Font("Malgun Gothic", 9.1f, FontStyle.Regular, GraphicsUnit.Point);
+            _stepFontPending = new Font("Malgun Gothic", 9.1f, FontStyle.Regular, GraphicsUnit.Point);
+
+            ApplyLanguage();
 
             if (_forceUninstallMode)
             {
@@ -122,8 +184,8 @@ namespace EdgeRedirectorSetup
                 else
                 {
                     MessageBox.Show(
-                        "현재 이 컴퓨터에 EdgeRedirector가 설치되어 있지 않아요.",
-                        "EdgeRedirector 안내",
+                        Strings.T("uninstall.not_installed"),
+                        Strings.T("uninstall.info_title"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                     Load += delegate { Close(); };
@@ -141,7 +203,7 @@ namespace EdgeRedirectorSetup
 
         private void InitializeChrome()
         {
-            Text = "EdgeRedirector 설정 마법사 (v" + RegistryManager.Version + ")";
+            Text = Strings.F("win.title", RegistryManager.Version);
             Font = new Font("Malgun Gothic", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
             BackColor = Color.White;
             ForeColor = TextPrimary;
@@ -150,64 +212,77 @@ namespace EdgeRedirectorSetup
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
-            ClientSize = new Size(760, 520);
+            ClientSize = new Size(780, 540);
 
             // Left sidebar
             _sidebar = new Panel();
             _sidebar.Dock = DockStyle.Left;
-            _sidebar.Width = 200;
+            _sidebar.Width = 208;
             _sidebar.BackColor = SidebarBg;
-            _sidebar.Padding = new Padding(18, 22, 16, 18);
 
             Label brand = new Label();
             brand.Text = "EdgeRedirector";
             brand.Font = new Font("Malgun Gothic", 12.5f, FontStyle.Bold, GraphicsUnit.Point);
             brand.ForeColor = AccentBlue;
             brand.AutoSize = false;
-            brand.Bounds = new Rectangle(18, 22, 166, 28);
+            brand.Bounds = new Rectangle(18, 20, 174, 28);
             _sidebar.Controls.Add(brand);
 
-            Label subBrand = new Label();
-            subBrand.Text = "엣지 링크 → 평소 브라우저\n간편 설정 도우미 v" + RegistryManager.Version;
-            subBrand.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
-            subBrand.ForeColor = TextMuted;
-            subBrand.AutoSize = false;
-            subBrand.Bounds = new Rectangle(18, 52, 166, 36);
-            _sidebar.Controls.Add(subBrand);
+            _lblSubBrand = new Label();
+            _lblSubBrand.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblSubBrand.ForeColor = TextMuted;
+            _lblSubBrand.AutoSize = false;
+            _lblSubBrand.Bounds = new Rectangle(18, 50, 174, 38);
+            _sidebar.Controls.Add(_lblSubBrand);
 
             Panel sep = new Panel();
             sep.BackColor = BorderGray;
-            sep.Bounds = new Rectangle(18, 98, 162, 1);
+            sep.Bounds = new Rectangle(18, 94, 172, 1);
             _sidebar.Controls.Add(sep);
 
-            string[] steps = new string[]
-            {
-                "1. 시작 및 상태 확인",
-                "2. 브라우저 선택",
-                "3. 설치 전 확인",
-                "4. 설치 및 연결",
-                "5. 확인 및 마무리"
-            };
-            _stepLabels = new Label[steps.Length];
-            for (int i = 0; i < steps.Length; i++)
+            // Language switcher (English default, Korean selectable)
+            _lblLangTitle = new Label();
+            _lblLangTitle.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblLangTitle.ForeColor = TextMuted;
+            _lblLangTitle.AutoSize = false;
+            _lblLangTitle.Bounds = new Rectangle(18, 106, 172, 18);
+            _sidebar.Controls.Add(_lblLangTitle);
+
+            _cbLang = new ComboBox();
+            _cbLang.DropDownStyle = ComboBoxStyle.DropDownList;
+            _cbLang.Font = new Font("Malgun Gothic", 9f, FontStyle.Regular, GraphicsUnit.Point);
+            _cbLang.Items.Add("English");
+            _cbLang.Items.Add("한국어");
+            _cbLang.Bounds = new Rectangle(18, 126, 172, 26);
+            _suppressLangEvent = true;
+            _cbLang.SelectedIndex = string.Equals(Strings.CurrentLanguage, "ko", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            _suppressLangEvent = false;
+            _cbLang.SelectedIndexChanged += OnLanguageChanged;
+            _sidebar.Controls.Add(_cbLang);
+
+            Panel sep2 = new Panel();
+            sep2.BackColor = BorderGray;
+            sep2.Bounds = new Rectangle(18, 164, 172, 1);
+            _sidebar.Controls.Add(sep2);
+
+            _stepLabels = new Label[5];
+            for (int i = 0; i < _stepLabels.Length; i++)
             {
                 Label lbl = new Label();
-                lbl.Text = steps[i];
                 lbl.AutoSize = false;
-                lbl.Bounds = new Rectangle(18, 118 + (i * 38), 166, 28);
+                lbl.Bounds = new Rectangle(18, 180 + (i * 38), 174, 28);
                 lbl.TextAlign = ContentAlignment.MiddleLeft;
                 lbl.ForeColor = TextMuted;
                 _stepLabels[i] = lbl;
                 _sidebar.Controls.Add(lbl);
             }
 
-            Label footerNote = new Label();
-            footerNote.Text = "• 백그라운드 상주 없음\n• 언제든 깨끗하게 삭제 가능";
-            footerNote.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
-            footerNote.ForeColor = TextMuted;
-            footerNote.AutoSize = false;
-            footerNote.Bounds = new Rectangle(18, 412, 166, 46);
-            _sidebar.Controls.Add(footerNote);
+            _lblSidebarNote = new Label();
+            _lblSidebarNote.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblSidebarNote.ForeColor = TextMuted;
+            _lblSidebarNote.AutoSize = false;
+            _lblSidebarNote.Bounds = new Rectangle(18, 422, 174, 48);
+            _sidebar.Controls.Add(_lblSidebarNote);
 
             // Bottom footer bar
             _footer = new Panel();
@@ -221,13 +296,13 @@ namespace EdgeRedirectorSetup
             footerLine.BackColor = BorderGray;
             _footer.Controls.Add(footerLine);
 
-            _btnBack = MakeButton("이전", 420, 14, 92, 33, false);
+            _btnBack = MakeButton("", 434, 14, 96, 33, false);
             _btnBack.Click += OnBackClick;
 
-            _btnNext = MakeButton("다음", 522, 14, 116, 33, true);
+            _btnNext = MakeButton("", 540, 14, 120, 33, true);
             _btnNext.Click += OnNextClick;
 
-            _btnCancel = MakeButton("취소", 648, 14, 90, 33, false);
+            _btnCancel = MakeButton("", 670, 14, 92, 33, false);
             _btnCancel.Click += delegate { Close(); };
 
             _footer.Controls.Add(_btnBack);
@@ -298,84 +373,51 @@ namespace EdgeRedirectorSetup
         private Panel BuildWelcomePage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
+            _lblW1Heading = AddHeading(p, "", 28, 22, 516);
+            _lblW1Body = AddBody(p, "", 28, 56, 516, 70, TextPrimary);
 
-            AddHeading(p, "EdgeRedirector 설치를 시작합니다", 28, 22);
-            AddBody(p,
-                "엣지 브라우저를 지우지 않고, 엣지로 억지로 열리는 링크(바탕 화면 추천, 시작 메뉴 검색, 위젯 등)만 평소 쓰는 브라우저로 넘겨줍니다.\n" +
-                "윈도우 기본 앱 목록에서는 영어로 'EdgeRedirector'라고 표시돼요.",
-                28, 56, 502, 64);
+            Panel box = MakeCard(28, 134, 516, 238, Color.FromArgb(248, 250, 253), BorderGray);
 
-            Panel box = MakeCard(28, 128, 502, 232, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblW1CardTitle = new Label();
+            _lblW1CardTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblW1CardTitle.Bounds = new Rectangle(18, 14, 480, 24);
+            box.Controls.Add(_lblW1CardTitle);
 
-            Label boxTitle = new Label();
-            boxTitle.Text = "지금 컴퓨터 상태 미리 보기";
-            boxTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            boxTitle.Bounds = new Rectangle(18, 14, 460, 24);
-            box.Controls.Add(boxTitle);
-
-            string defBrowserText = GetFriendlyTargetBrowserName();
-            string edgeText = _diag.EdgeInstalled
-                ? "설치됨 (지우지 않아도 괜찮아요)"
-                : "설치되어 있지 않음 (바로 연결할 수 있어요)";
-            string linkText = _diag.ProtocolPointsToUs
-                ? "이미 EdgeRedirector로 연결되어 있어요"
-                : (_diag.EdgeInstalled ? "현재 엣지로 열림 → 바꾸면 해결돼요" : "연결된 프로그램 없음 → 이 설정으로 해결돼요");
-            string conflictText = (_diag.IfeoStatus == IfeoState.Conflict)
-                ? _diag.IfeoConflictDetail + " 프로그램이 이미 켜져 있어요. 둘 중 하나만 쓰는 걸 추천해요."
-                : "없음 (안심하고 진행하셔도 돼요)";
-
-            AddStatusRow(box, "평소 쓰는 브라우저", defBrowserText, 50,
-                (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge) ? WarnText : TextPrimary);
-            AddStatusRow(box, "엣지 브라우저", edgeText, 94, TextPrimary);
-            AddStatusRow(box, "엣지 전용 링크", linkText, 138,
-                _diag.ProtocolPointsToUs ? SuccessBorder : AccentBlue);
-            AddStatusRow(box, "비슷한 프로그램", conflictText, 182,
-                (_diag.IfeoStatus == IfeoState.Conflict) ? WarnText : TextPrimary);
+            AddStatusRow(box, 52, out _lblW1RowBrowserKey, out _lblW1RowBrowserVal);
+            AddStatusRow(box, 96, out _lblW1RowEdgeKey, out _lblW1RowEdgeVal);
+            AddStatusRow(box, 140, out _lblW1RowLinkKey, out _lblW1RowLinkVal);
+            AddStatusRow(box, 184, out _lblW1RowConflictKey, out _lblW1RowConflictVal);
 
             p.Controls.Add(box);
-
-            AddBody(p,
-                "계속 진행하려면 아래 [다음] 버튼을 눌러주세요. 컴퓨터에 상주하는 프로그램 없이 한 번 설정하면 끝납니다.",
-                28, 378, 502, 42, TextMuted);
-
+            _lblW1Footer = AddBody(p, "", 28, 392, 516, 46, TextMuted);
             return p;
         }
 
         private Panel BuildBrowserPage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
-
-            AddHeading(p, "어떤 브라우저로 열까요?", 28, 22);
-            AddBody(p, "엣지로 고정된 링크를 눌렀을 때 어느 브라우저로 넘겨줄지 선택해 주세요.", 28, 58, 502, 34);
+            _lblW2Heading = AddHeading(p, "", 28, 22, 516);
+            _lblW2Body = AddBody(p, "", 28, 58, 516, 36, TextPrimary);
 
             _rbAuto = new RadioButton();
-            _rbAuto.Text = "평소 쓰는 기본 브라우저로 열기 (추천)";
             _rbAuto.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _rbAuto.Bounds = new Rectangle(30, 108, 480, 28);
+            _rbAuto.Bounds = new Rectangle(30, 108, 500, 28);
             _rbAuto.Checked = !string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase);
             _rbAuto.CheckedChanged += OnBrowserModeChanged;
             p.Controls.Add(_rbAuto);
 
-            string autoDesc = "나중에 윈도우에서 기본 브라우저를 바꾸면 이 프로그램도 자동으로 따라갑니다.";
-            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !string.IsNullOrEmpty(_diag.DefaultBrowser.DisplayName))
-            {
-                autoDesc = "현재 기본 브라우저: " + _diag.DefaultBrowser.DisplayName + "\n나중에 기본 브라우저를 바꾸면 자동으로 따라갑니다.";
-            }
-            AddBody(p, autoDesc, 52, 138, 470, 42, TextMuted);
+            _lblW2AutoDesc = AddBody(p, "", 52, 138, 488, 44, TextMuted);
 
             _rbCustom = new RadioButton();
-            _rbCustom.Text = "다른 브라우저를 직접 고르기";
             _rbCustom.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            _rbCustom.Bounds = new Rectangle(30, 194, 480, 28);
+            _rbCustom.Bounds = new Rectangle(30, 196, 500, 28);
             _rbCustom.Checked = string.Equals(_config.Mode, "custom", StringComparison.OrdinalIgnoreCase);
             _rbCustom.CheckedChanged += OnBrowserModeChanged;
             p.Controls.Add(_rbCustom);
 
             _cbBrowsers = new ComboBox();
             _cbBrowsers.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cbBrowsers.Bounds = new Rectangle(52, 228, 368, 28);
+            _cbBrowsers.Bounds = new Rectangle(52, 230, 380, 28);
             for (int i = 0; i < _browsers.Count; i++)
             {
                 _cbBrowsers.Items.Add(_browsers[i]);
@@ -390,46 +432,35 @@ namespace EdgeRedirectorSetup
             }
             p.Controls.Add(_cbBrowsers);
 
-            _btnBrowse = MakeButton("찾아보기...", 430, 226, 98, 30, false);
+            _btnBrowse = MakeButton("", 442, 228, 100, 30, false);
             _btnBrowse.Click += OnBrowseBrowser;
             p.Controls.Add(_btnBrowse);
 
             _lblBrowserHint = new Label();
-            _lblBrowserHint.Bounds = new Rectangle(52, 266, 476, 40);
+            _lblBrowserHint.Bounds = new Rectangle(52, 268, 490, 44);
             _lblBrowserHint.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
             _lblBrowserHint.ForeColor = WarnText;
-            if (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge)
-            {
-                _lblBrowserHint.Text = "안내: 지금 윈도우 기본 브라우저가 엣지로 되어 있어요. 크롬 등 다른 브라우저를 직접 고르시면 바로 동작합니다.";
-            }
-            else if (_browsers.Count == 0)
-            {
-                _lblBrowserHint.Text = "안내: 다른 브라우저를 자동으로 찾지 못했어요. [찾아보기...] 버튼으로 브라우저 파일을 골라주세요.";
-            }
             p.Controls.Add(_lblBrowserHint);
 
-            // Collapsible optional settings (keep novice screen uncluttered)
             _btnHoloToggle = new Button();
-            _btnHoloToggle.Text = "▶ 기타 선택 항목 보기 (보통은 바꿀 필요 없어요)";
             _btnHoloToggle.FlatStyle = FlatStyle.Flat;
             _btnHoloToggle.FlatAppearance.BorderSize = 0;
             _btnHoloToggle.ForeColor = TextMuted;
             _btnHoloToggle.TextAlign = ContentAlignment.MiddleLeft;
-            _btnHoloToggle.Bounds = new Rectangle(28, 324, 420, 26);
+            _btnHoloToggle.Bounds = new Rectangle(28, 328, 460, 26);
             _btnHoloToggle.Cursor = Cursors.Hand;
             _btnHoloToggle.Click += delegate
             {
                 _holoPanel.Visible = !_holoPanel.Visible;
-                _btnHoloToggle.Text = (_holoPanel.Visible ? "▼ " : "▶ ") + "기타 선택 항목 보기 (보통은 바꿀 필요 없어요)";
+                UpdateHoloToggleText();
             };
             p.Controls.Add(_btnHoloToggle);
 
-            _holoPanel = MakeCard(30, 354, 498, 58, Color.FromArgb(248, 250, 253), BorderGray);
+            _holoPanel = MakeCard(30, 358, 512, 58, Color.FromArgb(248, 250, 253), BorderGray);
             _holoPanel.Visible = false;
             _chkHolo = new CheckBox();
-            _chkHolo.Text = "VR·혼합 현실 기기용 링크도 함께 넘겨주기";
             _chkHolo.Checked = _config.HandleHolographic;
-            _chkHolo.Bounds = new Rectangle(14, 16, 468, 26);
+            _chkHolo.Bounds = new Rectangle(14, 16, 482, 26);
             _holoPanel.Controls.Add(_chkHolo);
             p.Controls.Add(_holoPanel);
 
@@ -440,73 +471,60 @@ namespace EdgeRedirectorSetup
         private Panel BuildSummaryPage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
+            _lblW3Heading = AddHeading(p, "", 28, 22, 516);
 
-            AddHeading(p, "설치 전 내용을 확인해 주세요", 28, 22);
+            Panel changeCard = MakeCard(28, 66, 516, 142, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblW3ChangeTitle = new Label();
+            _lblW3ChangeTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblW3ChangeTitle.Bounds = new Rectangle(18, 14, 480, 24);
+            changeCard.Controls.Add(_lblW3ChangeTitle);
 
-            Panel changeCard = MakeCard(28, 66, 502, 138, Color.FromArgb(248, 250, 253), BorderGray);
-            Label cTitle = new Label();
-            cTitle.Text = "내 컴퓨터에서 바뀌는 것 (딱 2가지뿐이에요)";
-            cTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            cTitle.Bounds = new Rectangle(18, 16, 460, 24);
-            changeCard.Controls.Add(cTitle);
+            _lblW3Change1 = new Label();
+            _lblW3Change1.Bounds = new Rectangle(22, 46, 476, 24);
+            changeCard.Controls.Add(_lblW3Change1);
 
-            Label item1 = new Label();
-            item1.Text = "1. 이 프로그램 파일이 내 계정 폴더에 작게 저장됩니다.";
-            item1.Bounds = new Rectangle(22, 48, 460, 22);
-            changeCard.Controls.Add(item1);
-
-            Label item2 = new Label();
-            item2.Text = "2. 엣지로 고정된 링크를 이 프로그램이 먼저 받도록 연결합니다.";
-            item2.Bounds = new Rectangle(22, 74, 460, 22);
-            changeCard.Controls.Add(item2);
+            _lblW3Change2 = new Label();
+            _lblW3Change2.Bounds = new Rectangle(22, 74, 476, 24);
+            changeCard.Controls.Add(_lblW3Change2);
 
             _lblSummaryBrowser = new Label();
             _lblSummaryBrowser.ForeColor = AccentBlue;
             _lblSummaryBrowser.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
-            _lblSummaryBrowser.Bounds = new Rectangle(22, 102, 460, 24);
+            _lblSummaryBrowser.Bounds = new Rectangle(22, 104, 476, 24);
             changeCard.Controls.Add(_lblSummaryBrowser);
 
             p.Controls.Add(changeCard);
 
             _lblSummaryHolo = new Label();
             _lblSummaryHolo.ForeColor = TextMuted;
-            _lblSummaryHolo.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblSummaryHolo.Bounds = new Rectangle(30, 214, 498, 20);
+            _lblSummaryHolo.Font = new Font("Malgun Gothic", 8.6f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblSummaryHolo.Bounds = new Rectangle(30, 218, 512, 22);
             p.Controls.Add(_lblSummaryHolo);
 
-            Panel safeCard = MakeCard(28, 246, 502, 114, SuccessBg, SuccessBorder);
-            Label sTitle = new Label();
-            sTitle.Text = "안심하고 진행하셔도 돼요";
-            sTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
-            sTitle.ForeColor = Color.FromArgb(24, 96, 48);
-            sTitle.Bounds = new Rectangle(18, 14, 460, 24);
-            safeCard.Controls.Add(sTitle);
+            Panel safeCard = MakeCard(28, 250, 516, 126, SuccessBg, SuccessBorder);
+            _lblW3SafeTitle = new Label();
+            _lblW3SafeTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblW3SafeTitle.ForeColor = Color.FromArgb(24, 96, 48);
+            _lblW3SafeTitle.Bounds = new Rectangle(18, 14, 480, 24);
+            safeCard.Controls.Add(_lblW3SafeTitle);
 
-            Label sBody = new Label();
-            sBody.Text =
-                "• 관리자 권한 없이 내 계정에서만 안전하게 바뀌어요.\n" +
-                "• 기존 엣지 브라우저나 즐겨찾기, 윈도우 파일은 건드리지 않아요.\n" +
-                "• 마음에 안 들면 언제든지 '설치된 앱'에서 깨끗하게 지울 수 있어요.";
-            sBody.Bounds = new Rectangle(18, 42, 468, 62);
-            sBody.ForeColor = Color.FromArgb(30, 66, 40);
-            safeCard.Controls.Add(sBody);
+            _lblW3SafeBody = new Label();
+            _lblW3SafeBody.Bounds = new Rectangle(18, 42, 482, 74);
+            _lblW3SafeBody.ForeColor = Color.FromArgb(30, 66, 40);
+            safeCard.Controls.Add(_lblW3SafeBody);
             p.Controls.Add(safeCard);
 
-            AddBody(p, "준비가 되셨다면 아래 [설치 시작] 버튼을 눌러주세요.", 28, 378, 502, 28, TextMuted);
-
+            _lblW3Footer = AddBody(p, "", 28, 396, 516, 28, TextMuted);
             return p;
         }
 
         private Panel BuildInstallPage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
-
-            AddHeading(p, "설치 및 연결 확인", 28, 20);
+            _lblW4Heading = AddHeading(p, "", 28, 20, 516);
 
             _pbInstall = new ProgressBar();
-            _pbInstall.Bounds = new Rectangle(28, 54, 502, 16);
+            _pbInstall.Bounds = new Rectangle(28, 54, 516, 16);
             _pbInstall.Minimum = 0;
             _pbInstall.Maximum = 100;
             _pbInstall.Value = 0;
@@ -519,120 +537,112 @@ namespace EdgeRedirectorSetup
             _txtInstallLog.BackColor = Color.FromArgb(248, 250, 253);
             _txtInstallLog.BorderStyle = BorderStyle.FixedSingle;
             _txtInstallLog.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            _txtInstallLog.Bounds = new Rectangle(28, 80, 502, 74);
+            _txtInstallLog.Bounds = new Rectangle(28, 80, 516, 76);
             p.Controls.Add(_txtInstallLog);
 
             // Auto-success card
-            _pnlAutoSuccess = MakeCard(28, 168, 502, 132, SuccessBg, SuccessBorder);
+            _pnlAutoSuccess = MakeCard(28, 170, 516, 134, SuccessBg, SuccessBorder);
             _pnlAutoSuccess.Visible = false;
-            Label okTitle = new Label();
-            okTitle.Text = "설정이 끝났어요!";
-            okTitle.Font = new Font("Malgun Gothic", 11f, FontStyle.Bold, GraphicsUnit.Point);
-            okTitle.ForeColor = Color.FromArgb(24, 96, 48);
-            okTitle.Bounds = new Rectangle(20, 18, 460, 26);
-            _pnlAutoSuccess.Controls.Add(okTitle);
+            _lblOkTitle = new Label();
+            _lblOkTitle.Font = new Font("Malgun Gothic", 11f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblOkTitle.ForeColor = Color.FromArgb(24, 96, 48);
+            _lblOkTitle.Bounds = new Rectangle(20, 18, 476, 26);
+            _pnlAutoSuccess.Controls.Add(_lblOkTitle);
 
             _lblAutoSuccessText = new Label();
             _lblAutoSuccessText.Font = new Font("Malgun Gothic", 9.6f, FontStyle.Regular, GraphicsUnit.Point);
             _lblAutoSuccessText.ForeColor = Color.FromArgb(30, 66, 40);
-            _lblAutoSuccessText.Bounds = new Rectangle(20, 50, 462, 62);
+            _lblAutoSuccessText.Bounds = new Rectangle(20, 50, 476, 66);
             _pnlAutoSuccess.Controls.Add(_lblAutoSuccessText);
             p.Controls.Add(_pnlAutoSuccess);
 
-            // Guided Default Apps fallback card (calm yellow/blue, never scary red)
-            _pnlManualGuide = MakeCard(28, 164, 502, 206, InfoBg, InfoBorder);
+            // Guided Default Apps fallback card
+            _pnlManualGuide = MakeCard(28, 166, 516, 214, InfoBg, InfoBorder);
             _pnlManualGuide.Visible = false;
-            Label mTitle = new Label();
-            mTitle.Text = "윈도우가 직접 한 번만 선택하도록 요청하고 있어요";
-            mTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            mTitle.ForeColor = WarnText;
-            mTitle.Bounds = new Rectangle(18, 12, 466, 24);
-            _pnlManualGuide.Controls.Add(mTitle);
+            _lblManualTitle = new Label();
+            _lblManualTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblManualTitle.ForeColor = WarnText;
+            _lblManualTitle.Bounds = new Rectangle(18, 12, 480, 24);
+            _pnlManualGuide.Controls.Add(_lblManualTitle);
 
-            Label mSub = new Label();
-            mSub.Text = "오류가 아니에요. 아래 버튼으로 열린 창에서 3번만 눌러주시면 끝나요.";
-            mSub.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
-            mSub.ForeColor = TextPrimary;
-            mSub.Bounds = new Rectangle(18, 36, 466, 22);
-            _pnlManualGuide.Controls.Add(mSub);
+            _lblManualSub = new Label();
+            _lblManualSub.Font = new Font("Malgun Gothic", 8.8f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblManualSub.ForeColor = TextPrimary;
+            _lblManualSub.Bounds = new Rectangle(18, 36, 480, 22);
+            _pnlManualGuide.Controls.Add(_lblManualSub);
 
-            _btnOpenDefaultApps = MakeButton("윈도우 기본 앱 설정 열기", 18, 62, 232, 34, true);
+            _btnOpenDefaultApps = MakeButton("", 18, 62, 236, 34, true);
             _btnOpenDefaultApps.Click += OnOpenDefaultApps;
             _pnlManualGuide.Controls.Add(_btnOpenDefaultApps);
 
             _lblManualStatus = new Label();
-            _lblManualStatus.Text = "대기 중... 설정 후 돌아오면 자동 확인돼요.";
             _lblManualStatus.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
             _lblManualStatus.ForeColor = TextMuted;
-            _lblManualStatus.Bounds = new Rectangle(258, 64, 232, 34);
+            _lblManualStatus.Bounds = new Rectangle(262, 62, 238, 36);
             _pnlManualGuide.Controls.Add(_lblManualStatus);
 
-            Label step1 = new Label();
-            step1.Text = "1. 열린 창 위쪽 검색 칸에  EdgeRedirector  를 입력하고 누르세요.";
-            step1.Bounds = new Rectangle(18, 108, 398, 24);
-            _pnlManualGuide.Controls.Add(step1);
+            _lblStep1 = new Label();
+            _lblStep1.Bounds = new Rectangle(18, 108, 404, 24);
+            _pnlManualGuide.Controls.Add(_lblStep1);
 
-            _btnCopyAppName = MakeButton("복사", 422, 104, 62, 26, false);
+            _btnCopyAppName = MakeButton("", 428, 104, 70, 26, false);
             _btnCopyAppName.Click += delegate
             {
                 try
                 {
                     Clipboard.SetText("EdgeRedirector");
-                    _btnCopyAppName.Text = "복사됨";
+                    _copiedClicked = true;
+                    _btnCopyAppName.Text = Strings.T("btn.copied");
                 }
                 catch { }
             };
             _pnlManualGuide.Controls.Add(_btnCopyAppName);
 
-            Label step2 = new Label();
-            step2.Text = "2. 목록에서  MICROSOFT-EDGE  를 찾아 누르세요.";
-            step2.Bounds = new Rectangle(18, 134, 466, 24);
-            _pnlManualGuide.Controls.Add(step2);
+            _lblStep2 = new Label();
+            _lblStep2.Bounds = new Rectangle(18, 136, 480, 24);
+            _pnlManualGuide.Controls.Add(_lblStep2);
 
-            Label step3 = new Label();
-            step3.Text = "3. Edge 대신  EdgeRedirector  를 고른 뒤 [기본값 설정]을 누르세요.";
-            step3.Bounds = new Rectangle(18, 160, 466, 24);
-            _pnlManualGuide.Controls.Add(step3);
+            _lblStep3 = new Label();
+            _lblStep3.Bounds = new Rectangle(18, 162, 480, 24);
+            _pnlManualGuide.Controls.Add(_lblStep3);
 
-            Label hint = new Label();
-            hint.Text = "설정을 끝내고 이 창으로 다시 돌아오면 자동으로 확인돼요.";
-            hint.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
-            hint.ForeColor = TextMuted;
-            hint.Bounds = new Rectangle(18, 184, 466, 20);
-            _pnlManualGuide.Controls.Add(hint);
+            _lblManualHint = new Label();
+            _lblManualHint.Font = new Font("Malgun Gothic", 8.4f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblManualHint.ForeColor = TextMuted;
+            _lblManualHint.Bounds = new Rectangle(18, 188, 480, 20);
+            _pnlManualGuide.Controls.Add(_lblManualHint);
             p.Controls.Add(_pnlManualGuide);
 
             // Optional collapsible advanced IFEO section (shown ONLY when Edge is installed)
             _pnlAdvancedIfeo = new Panel();
-            _pnlAdvancedIfeo.Bounds = new Rectangle(28, 376, 502, 74);
+            _pnlAdvancedIfeo.Bounds = new Rectangle(28, 386, 516, 78);
             _pnlAdvancedIfeo.Visible = false;
 
             _btnIfeoToggle = new Button();
-            _btnIfeoToggle.Text = "▶ 위 방법대로 했는데도 안 열릴 때만 보기";
             _btnIfeoToggle.FlatStyle = FlatStyle.Flat;
             _btnIfeoToggle.FlatAppearance.BorderSize = 0;
             _btnIfeoToggle.ForeColor = TextMuted;
             _btnIfeoToggle.TextAlign = ContentAlignment.MiddleLeft;
-            _btnIfeoToggle.Bounds = new Rectangle(0, 0, 380, 24);
+            _btnIfeoToggle.Bounds = new Rectangle(0, 0, 420, 24);
             _btnIfeoToggle.Cursor = Cursors.Hand;
             _btnIfeoToggle.Click += delegate
             {
                 _pnlIfeoBody.Visible = !_pnlIfeoBody.Visible;
-                _btnIfeoToggle.Text = (_pnlIfeoBody.Visible ? "▼ " : "▶ ") + "위 방법대로 했는데도 안 열릴 때만 보기";
+                UpdateIfeoToggleText();
             };
             _pnlAdvancedIfeo.Controls.Add(_btnIfeoToggle);
 
             _pnlIfeoBody = new Panel();
-            _pnlIfeoBody.Bounds = new Rectangle(0, 26, 502, 48);
+            _pnlIfeoBody.Bounds = new Rectangle(0, 26, 516, 48);
             _pnlIfeoBody.Visible = false;
-            Label ifeoDesc = new Label();
-            ifeoDesc.Text = "보통은 누를 필요 없어요. 3단계를 먼저 따라 해보세요. (관리자 권한 필요)";
-            ifeoDesc.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
-            ifeoDesc.ForeColor = TextMuted;
-            ifeoDesc.Bounds = new Rectangle(4, 6, 336, 38);
-            _pnlIfeoBody.Controls.Add(ifeoDesc);
 
-            _btnApplyIfeo = MakeButton("강제 연결 적용", 348, 6, 150, 30, false);
+            _lblIfeoDesc = new Label();
+            _lblIfeoDesc.Font = new Font("Malgun Gothic", 8.2f, FontStyle.Regular, GraphicsUnit.Point);
+            _lblIfeoDesc.ForeColor = TextMuted;
+            _lblIfeoDesc.Bounds = new Rectangle(4, 6, 344, 38);
+            _pnlIfeoBody.Controls.Add(_lblIfeoDesc);
+
+            _btnApplyIfeo = MakeButton("", 356, 6, 158, 32, false);
             _btnApplyIfeo.Click += OnApplyIfeoClick;
             _pnlIfeoBody.Controls.Add(_btnApplyIfeo);
 
@@ -645,81 +655,73 @@ namespace EdgeRedirectorSetup
         private Panel BuildFinishPage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
-
-            AddHeading(p, "거의 다 끝났어요! 한 번 확인해 보세요", 28, 22);
+            _lblW5Heading = AddHeading(p, "", 28, 22, 516);
 
             _lblFinishStatus = new Label();
             _lblFinishStatus.Font = new Font("Malgun Gothic", 9.6f, FontStyle.Regular, GraphicsUnit.Point);
-            _lblFinishStatus.Bounds = new Rectangle(28, 60, 502, 42);
+            _lblFinishStatus.Bounds = new Rectangle(28, 60, 516, 46);
             p.Controls.Add(_lblFinishStatus);
 
-            Panel testCard = MakeCard(28, 118, 502, 164, Color.FromArgb(248, 250, 253), BorderGray);
-            Label tTitle = new Label();
-            tTitle.Text = "작동 확인하기";
-            tTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
-            tTitle.Bounds = new Rectangle(20, 16, 460, 24);
-            testCard.Controls.Add(tTitle);
+            Panel testCard = MakeCard(28, 120, 516, 174, Color.FromArgb(248, 250, 253), BorderGray);
+            _lblW5TestTitle = new Label();
+            _lblW5TestTitle.Font = new Font("Malgun Gothic", 10f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblW5TestTitle.Bounds = new Rectangle(20, 14, 476, 24);
+            testCard.Controls.Add(_lblW5TestTitle);
 
-            _btnRunTest = MakeButton("지금 잘 열리는지 눌러서 확인하기", 20, 48, 286, 38, true);
+            _btnRunTest = MakeButton("", 20, 46, 300, 38, true);
             _btnRunTest.Click += OnRunTestClick;
             testCard.Controls.Add(_btnRunTest);
 
             _lblTestExpect = new Label();
-            _lblTestExpect.Bounds = new Rectangle(20, 96, 462, 56);
+            _lblTestExpect.Bounds = new Rectangle(20, 96, 476, 66);
             _lblTestExpect.ForeColor = TextPrimary;
             testCard.Controls.Add(_lblTestExpect);
             p.Controls.Add(testCard);
 
-            Panel removeCard = MakeCard(28, 302, 502, 76, Color.FromArgb(248, 249, 251), BorderGray);
-            Label rTitle = new Label();
-            rTitle.Text = "나중에 지우고 싶을 때";
-            rTitle.Font = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
-            rTitle.Bounds = new Rectangle(18, 12, 460, 22);
-            removeCard.Controls.Add(rTitle);
+            Panel removeCard = MakeCard(28, 314, 516, 80, Color.FromArgb(248, 249, 251), BorderGray);
+            _lblW5RemoveTitle = new Label();
+            _lblW5RemoveTitle.Font = new Font("Malgun Gothic", 9.4f, FontStyle.Bold, GraphicsUnit.Point);
+            _lblW5RemoveTitle.Bounds = new Rectangle(18, 12, 480, 22);
+            removeCard.Controls.Add(_lblW5RemoveTitle);
 
-            Label rPath = new Label();
-            rPath.Text = "시작 → 설정 → 앱 → 설치된 앱 → EdgeRedirector → 제거";
-            rPath.ForeColor = TextMuted;
-            rPath.Bounds = new Rectangle(18, 38, 466, 24);
-            removeCard.Controls.Add(rPath);
+            _lblW5RemovePath = new Label();
+            _lblW5RemovePath.ForeColor = TextMuted;
+            _lblW5RemovePath.Bounds = new Rectangle(18, 38, 480, 28);
+            removeCard.Controls.Add(_lblW5RemovePath);
             p.Controls.Add(removeCard);
 
-            AddBody(p, "모든 확인이 끝났으면 아래 [끝내기] 버튼을 눌러 창을 닫아주세요.", 28, 396, 502, 26, TextMuted);
+            _lblW5Footer = AddBody(p, "", 28, 412, 516, 28, TextMuted);
             return p;
         }
 
         private Panel BuildMaintenancePage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
+            _lblMaintHeading = AddHeading(p, "", 28, 24, 516);
+            _lblMaintSub = AddBody(p, "", 28, 60, 516, 28, TextMuted);
 
-            AddHeading(p, _forceUninstallMode ? "EdgeRedirector 삭제 확인" : "EdgeRedirector가 이미 설치되어 있어요", 28, 24);
-            AddBody(p, "원하는 작업을 선택해 주세요.", 28, 60, 502, 28, TextMuted);
-
-            Panel repairCard = MakeCard(28, 108, 502, 92, Color.FromArgb(248, 250, 253), BorderGray);
-            Button btnRepair = MakeButton("설정 바꾸기 / 다시 연결하기", 20, 20, 236, 40, !_forceUninstallMode);
-            btnRepair.Click += delegate
+            Panel repairCard = MakeCard(28, 108, 516, 94, Color.FromArgb(248, 250, 253), BorderGray);
+            _btnMaintRepair = MakeButton("", 20, 24, 244, 42, !_forceUninstallMode);
+            _btnMaintRepair.Click += delegate
             {
                 _installDone = false;
                 ShowPage(WizardPage.BrowserSelect);
             };
-            repairCard.Controls.Add(btnRepair);
+            repairCard.Controls.Add(_btnMaintRepair);
 
-            Label repDesc = new Label();
-            repDesc.Text = "브라우저를 바꾸거나\n다시 엣지로 열릴 때 사용하세요.";
-            repDesc.ForeColor = TextMuted;
-            repDesc.Bounds = new Rectangle(270, 20, 214, 48);
-            repairCard.Controls.Add(repDesc);
+            _lblMaintRepairDesc = new Label();
+            _lblMaintRepairDesc.ForeColor = TextMuted;
+            _lblMaintRepairDesc.Bounds = new Rectangle(276, 22, 224, 52);
+            repairCard.Controls.Add(_lblMaintRepairDesc);
             p.Controls.Add(repairCard);
 
-            Panel removeCard = MakeCard(28, 220, 502, 102, Color.FromArgb(255, 245, 245), Color.FromArgb(214, 150, 150));
-            Button btnRemove = MakeButton("완전히 지우고 원래대로 돌리기", 20, 26, 236, 40, _forceUninstallMode);
-            btnRemove.Click += delegate
+            Panel removeCard = MakeCard(28, 224, 516, 104, Color.FromArgb(255, 245, 245), Color.FromArgb(214, 150, 150));
+            _btnMaintRemove = MakeButton("", 20, 28, 244, 42, _forceUninstallMode);
+            _btnMaintRemove.Click += delegate
             {
                 DialogResult ans = MessageBox.Show(
-                    "EdgeRedirector와 이 프로그램이 만든 연결 설정을 모두 지울까요?\n(기존 브라우저나 즐겨찾기, 윈도우 파일은 건드리지 않습니다.)",
-                    "EdgeRedirector 삭제 확인",
+                    Strings.T("maint.confirm_msg"),
+                    Strings.T("maint.confirm_title"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question);
                 if (ans == DialogResult.Yes)
@@ -728,13 +730,12 @@ namespace EdgeRedirectorSetup
                     ExecuteUninstall();
                 }
             };
-            removeCard.Controls.Add(btnRemove);
+            removeCard.Controls.Add(_btnMaintRemove);
 
-            Label remDesc = new Label();
-            remDesc.Text = "프로그램 파일과 연결 설정을 삭제하고\n처음처럼 되돌립니다.";
-            remDesc.ForeColor = Color.FromArgb(120, 48, 48);
-            remDesc.Bounds = new Rectangle(270, 26, 214, 48);
-            removeCard.Controls.Add(remDesc);
+            _lblMaintRemoveDesc = new Label();
+            _lblMaintRemoveDesc.ForeColor = Color.FromArgb(120, 48, 48);
+            _lblMaintRemoveDesc.Bounds = new Rectangle(276, 26, 224, 52);
+            removeCard.Controls.Add(_lblMaintRemoveDesc);
             p.Controls.Add(removeCard);
 
             return p;
@@ -743,12 +744,10 @@ namespace EdgeRedirectorSetup
         private Panel BuildUninstallPage()
         {
             Panel p = new Panel();
-            p.Padding = new Padding(30, 26, 30, 16);
-
-            _lblUninstallTitle = AddHeading(p, "EdgeRedirector를 제거하는 중...", 28, 24);
+            _lblUninstallTitle = AddHeading(p, "", 28, 24, 516);
 
             _pbUninstall = new ProgressBar();
-            _pbUninstall.Bounds = new Rectangle(28, 66, 502, 18);
+            _pbUninstall.Bounds = new Rectangle(28, 66, 516, 18);
             _pbUninstall.Minimum = 0;
             _pbUninstall.Maximum = 100;
             p.Controls.Add(_pbUninstall);
@@ -758,10 +757,162 @@ namespace EdgeRedirectorSetup
             _txtUninstallLog.ReadOnly = true;
             _txtUninstallLog.ScrollBars = ScrollBars.Vertical;
             _txtUninstallLog.BackColor = Color.FromArgb(248, 250, 253);
-            _txtUninstallLog.Bounds = new Rectangle(28, 100, 502, 220);
+            _txtUninstallLog.Bounds = new Rectangle(28, 100, 516, 228);
             p.Controls.Add(_txtUninstallLog);
 
             return p;
+        }
+
+        private void OnLanguageChanged(object sender, EventArgs e)
+        {
+            if (_suppressLangEvent)
+            {
+                return;
+            }
+            string selected = (_cbLang.SelectedIndex == 1) ? "ko" : "en";
+            Strings.CurrentLanguage = selected;
+            _config.Language = selected;
+            ApplyLanguage();
+        }
+
+        private void ApplyLanguage()
+        {
+            Text = Strings.F("win.title", RegistryManager.Version);
+            _lblSubBrand.Text = Strings.F("sidebar.sub", RegistryManager.Version);
+            _lblLangTitle.Text = Strings.T("sidebar.lang");
+            _stepLabels[0].Text = Strings.T("sidebar.step1");
+            _stepLabels[1].Text = Strings.T("sidebar.step2");
+            _stepLabels[2].Text = Strings.T("sidebar.step3");
+            _stepLabels[3].Text = Strings.T("sidebar.step4");
+            _stepLabels[4].Text = Strings.T("sidebar.step5");
+            _lblSidebarNote.Text = Strings.T("sidebar.note");
+
+            // Welcome
+            _lblW1Heading.Text = Strings.T("w1.heading");
+            _lblW1Body.Text = Strings.T("w1.body");
+            _lblW1CardTitle.Text = Strings.T("w1.card_title");
+            _lblW1RowBrowserKey.Text = Strings.T("w1.row.browser");
+            _lblW1RowEdgeKey.Text = Strings.T("w1.row.edge");
+            _lblW1RowLinkKey.Text = Strings.T("w1.row.link");
+            _lblW1RowConflictKey.Text = Strings.T("w1.row.conflict");
+            _lblW1RowBrowserVal.Text = GetFriendlyTargetBrowserName();
+            _lblW1RowBrowserVal.ForeColor = (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge) ? WarnText : TextPrimary;
+            _lblW1RowEdgeVal.Text = _diag.EdgeInstalled ? Strings.T("w1.edge.installed") : Strings.T("w1.edge.missing");
+            _lblW1RowEdgeVal.ForeColor = TextPrimary;
+            _lblW1RowLinkVal.Text = _diag.ProtocolPointsToUs
+                ? Strings.T("w1.link.connected")
+                : (_diag.EdgeInstalled ? Strings.T("w1.link.edge") : Strings.T("w1.link.none"));
+            _lblW1RowLinkVal.ForeColor = _diag.ProtocolPointsToUs ? SuccessBorder : AccentBlue;
+            _lblW1RowConflictVal.Text = (_diag.IfeoStatus == IfeoState.Conflict)
+                ? Strings.F("w1.conflict.yes", _diag.IfeoConflictDetail)
+                : Strings.T("w1.conflict.no");
+            _lblW1RowConflictVal.ForeColor = (_diag.IfeoStatus == IfeoState.Conflict) ? WarnText : TextPrimary;
+            _lblW1Footer.Text = Strings.T("w1.footer");
+
+            // Browser select
+            _lblW2Heading.Text = Strings.T("w2.heading");
+            _lblW2Body.Text = Strings.T("w2.body");
+            _rbAuto.Text = Strings.T("w2.auto_title");
+            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !string.IsNullOrEmpty(_diag.DefaultBrowser.DisplayName))
+            {
+                _lblW2AutoDesc.Text = Strings.F("w2.auto_desc_with_name", _diag.DefaultBrowser.DisplayName);
+            }
+            else
+            {
+                _lblW2AutoDesc.Text = Strings.T("w2.auto_desc_plain");
+            }
+            _rbCustom.Text = Strings.T("w2.custom_title");
+            _btnBrowse.Text = Strings.T("btn.browse");
+            if (_diag.DefaultBrowser != null && _diag.DefaultBrowser.IsEdge)
+            {
+                _lblBrowserHint.Text = Strings.T("w2.hint_edge_default");
+            }
+            else if (_browsers.Count == 0)
+            {
+                _lblBrowserHint.Text = Strings.T("w2.hint_no_browsers");
+            }
+            else
+            {
+                _lblBrowserHint.Text = string.Empty;
+            }
+            UpdateHoloToggleText();
+            _chkHolo.Text = Strings.T("w2.holo_chk");
+
+            // Summary
+            _lblW3Heading.Text = Strings.T("w3.heading");
+            _lblW3ChangeTitle.Text = Strings.T("w3.change_title");
+            _lblW3Change1.Text = Strings.T("w3.change_1");
+            _lblW3Change2.Text = Strings.T("w3.change_2");
+            UpdateSummaryLabels();
+            _lblW3SafeTitle.Text = Strings.T("w3.safe_title");
+            _lblW3SafeBody.Text = Strings.T("w3.safe_body");
+            _lblW3Footer.Text = Strings.T("w3.footer");
+
+            // Install & verify
+            _lblW4Heading.Text = Strings.T("w4.heading");
+            _lblOkTitle.Text = Strings.T("w4.ok_title");
+            _lblManualTitle.Text = Strings.T("w4.manual_title");
+            _lblManualSub.Text = Strings.T("w4.manual_sub");
+            _btnOpenDefaultApps.Text = Strings.T("w4.open_settings");
+            _lblManualStatus.Text = _settingsOpened ? Strings.T("w4.opened_settings") : Strings.T("w4.waiting");
+            _lblStep1.Text = Strings.T("w4.step1");
+            _btnCopyAppName.Text = _copiedClicked ? Strings.T("btn.copied") : Strings.T("btn.copy");
+            _lblStep2.Text = Strings.T("w4.step2");
+            _lblStep3.Text = Strings.T("w4.step3");
+            _lblManualHint.Text = Strings.T("w4.hint");
+            UpdateIfeoToggleText();
+            _lblIfeoDesc.Text = Strings.T("w4.ifeo_desc");
+            _btnApplyIfeo.Text = Strings.T("w4.ifeo_btn");
+            if (_installDone)
+            {
+                UpdateInstallResultCards();
+            }
+
+            // Finish
+            _lblW5Heading.Text = Strings.T("w5.heading");
+            _lblW5TestTitle.Text = Strings.T("w5.test_title");
+            _btnRunTest.Text = Strings.T("w5.test_btn");
+            _lblW5RemoveTitle.Text = Strings.T("w5.remove_title");
+            _lblW5RemovePath.Text = Strings.T("w5.remove_path");
+            _lblW5Footer.Text = Strings.T("w5.footer");
+            UpdateFinishLabels();
+
+            // Maintenance & uninstall
+            _lblMaintHeading.Text = _forceUninstallMode ? Strings.T("maint.heading_uninstall") : Strings.T("maint.heading_installed");
+            _lblMaintSub.Text = Strings.T("maint.sub");
+            _btnMaintRepair.Text = Strings.T("maint.repair_btn");
+            _lblMaintRepairDesc.Text = Strings.T("maint.repair_desc");
+            _btnMaintRemove.Text = Strings.T("maint.remove_btn");
+            _lblMaintRemoveDesc.Text = Strings.T("maint.remove_desc");
+            if (_operationRunning && _currentPage == WizardPage.UninstallProgress)
+            {
+                _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
+            }
+            else if (_uninstallDone)
+            {
+                _lblUninstallTitle.Text = Strings.T("uninst.heading_done");
+            }
+            else if (_uninstallExitCode != 0)
+            {
+                _lblUninstallTitle.Text = Strings.T("uninst.heading_fail");
+            }
+            else
+            {
+                _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
+            }
+
+            // Footer buttons for current page
+            UpdateFooterButtons(_currentPage);
+        }
+
+        private void UpdateHoloToggleText()
+        {
+            _btnHoloToggle.Text = Strings.T(_holoPanel.Visible ? "w2.holo_toggle_hide" : "w2.holo_toggle_show");
+        }
+
+        private void UpdateIfeoToggleText()
+        {
+            _btnIfeoToggle.Text = Strings.T(_pnlIfeoBody.Visible ? "w4.ifeo_toggle_hide" : "w4.ifeo_toggle_show");
         }
 
         private void ShowPage(WizardPage page)
@@ -805,15 +956,35 @@ namespace EdgeRedirectorSetup
                 }
             }
 
+            if (page == WizardPage.Summary)
+            {
+                UpdateSummaryLabels();
+            }
+            else if (page == WizardPage.Finish)
+            {
+                _diag = RegistryManager.Diagnose();
+                UpdateFinishLabels();
+            }
+            else if (page == WizardPage.Maintenance)
+            {
+                _diag = RegistryManager.Diagnose();
+            }
+
+            UpdateFooterButtons(page);
+        }
+
+        private void UpdateFooterButtons(WizardPage page)
+        {
+            _btnBack.Text = Strings.T("btn.back");
             if (page == WizardPage.Welcome)
             {
                 _btnBack.Visible = false;
                 _btnNext.Visible = true;
                 _btnNext.Enabled = true;
-                _btnNext.Text = "다음";
+                _btnNext.Text = Strings.T("btn.next");
                 _btnCancel.Visible = true;
                 _btnCancel.Enabled = true;
-                _btnCancel.Text = "취소";
+                _btnCancel.Text = Strings.T("btn.cancel");
             }
             else if (page == WizardPage.BrowserSelect)
             {
@@ -821,22 +992,21 @@ namespace EdgeRedirectorSetup
                 _btnBack.Enabled = true;
                 _btnNext.Visible = true;
                 _btnNext.Enabled = true;
-                _btnNext.Text = "다음";
+                _btnNext.Text = Strings.T("btn.next");
                 _btnCancel.Visible = true;
                 _btnCancel.Enabled = true;
-                _btnCancel.Text = "취소";
+                _btnCancel.Text = Strings.T("btn.cancel");
             }
             else if (page == WizardPage.Summary)
             {
-                UpdateSummaryLabels();
                 _btnBack.Visible = true;
                 _btnBack.Enabled = true;
                 _btnNext.Visible = true;
                 _btnNext.Enabled = true;
-                _btnNext.Text = "설치 시작";
+                _btnNext.Text = Strings.T("btn.install");
                 _btnCancel.Visible = true;
                 _btnCancel.Enabled = true;
-                _btnCancel.Text = "취소";
+                _btnCancel.Text = Strings.T("btn.cancel");
             }
             else if (page == WizardPage.InstallAndVerify)
             {
@@ -844,37 +1014,34 @@ namespace EdgeRedirectorSetup
                 _btnBack.Enabled = _installDone;
                 _btnNext.Visible = true;
                 _btnNext.Enabled = _installDone;
-                _btnNext.Text = "다음";
+                _btnNext.Text = Strings.T("btn.next");
                 _btnCancel.Visible = true;
-                _btnCancel.Enabled = true;
-                _btnCancel.Text = "취소";
+                _btnCancel.Enabled = !_operationRunning;
+                _btnCancel.Text = Strings.T("btn.cancel");
             }
             else if (page == WizardPage.Finish)
             {
-                _diag = RegistryManager.Diagnose();
-                UpdateFinishLabels();
                 _btnBack.Visible = true;
                 _btnBack.Enabled = true;
                 _btnNext.Visible = true;
                 _btnNext.Enabled = true;
-                _btnNext.Text = "끝내기";
+                _btnNext.Text = Strings.T("btn.finish");
                 _btnCancel.Visible = false;
             }
             else if (page == WizardPage.Maintenance)
             {
-                _diag = RegistryManager.Diagnose();
                 _btnBack.Visible = false;
                 _btnNext.Visible = false;
                 _btnCancel.Visible = true;
                 _btnCancel.Enabled = true;
-                _btnCancel.Text = "닫기";
+                _btnCancel.Text = Strings.T("btn.close");
             }
             else if (page == WizardPage.UninstallProgress)
             {
                 _btnBack.Visible = false;
                 _btnNext.Visible = true;
-                _btnNext.Enabled = _uninstallDone;
-                _btnNext.Text = "끝내기";
+                _btnNext.Enabled = _uninstallDone || _uninstallExitCode != 0;
+                _btnNext.Text = Strings.T("btn.finish");
                 _btnCancel.Visible = false;
             }
         }
@@ -895,7 +1062,6 @@ namespace EdgeRedirectorSetup
             }
             else if (_currentPage == WizardPage.Finish)
             {
-                _btnCancel.Visible = true;
                 ShowPage(WizardPage.InstallAndVerify);
             }
         }
@@ -940,16 +1106,16 @@ namespace EdgeRedirectorSetup
         {
             using (OpenFileDialog ofd = new OpenFileDialog())
             {
-                ofd.Title = "사용할 브라우저 실행 파일(.exe)을 골라주세요";
-                ofd.Filter = "실행 파일 (*.exe)|*.exe";
+                ofd.Title = Strings.T("w2.browse_title");
+                ofd.Filter = Strings.T("w2.browse_filter");
                 if (ofd.ShowDialog(this) == DialogResult.OK)
                 {
                     string selected = BrowserResolver.NormalizePathSafe(ofd.FileName);
                     if (BrowserResolver.IsBlockedTarget(selected, null))
                     {
                         MessageBox.Show(
-                            "엣지나 EdgeRedirector 자신은 선택할 수 없어요.\n크롬, 파이어폭스, 웨일 같은 다른 브라우저를 골라주세요.",
-                            "다시 선택해 주세요",
+                            Strings.T("w2.blocked_msg"),
+                            Strings.T("w2.blocked_title"),
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Information);
                         return;
@@ -974,7 +1140,7 @@ namespace EdgeRedirectorSetup
             }
 
             BrowserInfo added = new BrowserInfo();
-            added.DisplayName = Path.GetFileNameWithoutExtension(norm);
+            added.DisplayName = BrowserResolver.GetFriendlyNameForPath(norm);
             added.ExePath = norm;
             _cbBrowsers.Items.Add(added);
             _cbBrowsers.SelectedItem = added;
@@ -983,14 +1149,15 @@ namespace EdgeRedirectorSetup
         private bool SaveBrowserSelectionFromUi()
         {
             _config.HandleHolographic = _chkHolo.Checked;
+            _config.Language = Strings.CurrentLanguage;
             if (_rbCustom.Checked)
             {
                 BrowserInfo sel = _cbBrowsers.SelectedItem as BrowserInfo;
                 if (sel == null || string.IsNullOrEmpty(sel.ExePath) || !File.Exists(sel.ExePath))
                 {
                     MessageBox.Show(
-                        "사용할 브라우저가 선택되지 않았어요.\n목록에서 고르거나 [찾아보기...] 버튼으로 선택해 주세요.",
-                        "브라우저 선택 필요",
+                        Strings.T("w2.need_browser_msg"),
+                        Strings.T("w2.need_browser_title"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                     return false;
@@ -998,8 +1165,8 @@ namespace EdgeRedirectorSetup
                 if (BrowserResolver.IsBlockedTarget(sel.ExePath, null))
                 {
                     MessageBox.Show(
-                        "엣지나 EdgeRedirector 자신은 선택할 수 없어요. 다른 브라우저를 골라주세요.",
-                        "다시 선택해 주세요",
+                        Strings.T("w2.blocked_msg"),
+                        Strings.T("w2.blocked_title"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                     return false;
@@ -1017,11 +1184,8 @@ namespace EdgeRedirectorSetup
 
         private void UpdateSummaryLabels()
         {
-            string target = GetFriendlyTargetBrowserName();
-            _lblSummaryBrowser.Text = "열릴 브라우저: " + target;
-            _lblSummaryHolo.Text = _config.HandleHolographic
-                ? "• VR·혼합 현실 기기용 링크도 함께 연결합니다."
-                : "• 기본 엣지 링크만 연결합니다.";
+            _lblSummaryBrowser.Text = Strings.F("w3.target_browser", GetFriendlyTargetBrowserName());
+            _lblSummaryHolo.Text = Strings.T(_config.HandleHolographic ? "w3.holo_on" : "w3.holo_off");
         }
 
         private void ExecuteInstall()
@@ -1042,6 +1206,7 @@ namespace EdgeRedirectorSetup
             configSnapshot.CustomBrowserPath = _config.CustomBrowserPath;
             configSnapshot.FallbackBrowserPath = _config.FallbackBrowserPath;
             configSnapshot.HandleHolographic = _config.HandleHolographic;
+            configSnapshot.Language = Strings.CurrentLanguage;
 
             System.Threading.Thread worker = new System.Threading.Thread(delegate()
             {
@@ -1066,10 +1231,10 @@ namespace EdgeRedirectorSetup
                     if (error != null)
                     {
                         _pbInstall.Value = 0;
-                        AppendLog(_txtInstallLog, "문제가 발생했습니다: " + error.Message);
+                        AppendLog(_txtInstallLog, Strings.F("w4.install_err_log", error.Message));
                         MessageBox.Show(
-                            "설치를 진행하는 중 문제가 발생했습니다.\n다시 시도해 주세요.\n\n세부 내용: " + error.Message,
-                            "EdgeRedirector 설치 안내",
+                            Strings.F("w4.install_err_msg", error.Message),
+                            Strings.T("w4.install_err_title"),
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                         _btnBack.Enabled = true;
@@ -1097,9 +1262,7 @@ namespace EdgeRedirectorSetup
                 _pollTimer.Stop();
                 _pnlManualGuide.Visible = false;
                 _pnlAdvancedIfeo.Visible = false;
-                _lblAutoSuccessText.Text =
-                    "이제 엣지로 열리던 링크가 자동으로 [" + targetName + "]에서 열립니다.\n" +
-                    "아래 [다음] 버튼을 눌러 잘 열리는지 한 번만 확인해 보세요.";
+                _lblAutoSuccessText.Text = Strings.F("w4.ok_body", targetName);
                 _pnlAutoSuccess.Visible = true;
             }
             else
@@ -1107,7 +1270,7 @@ namespace EdgeRedirectorSetup
                 _pnlAutoSuccess.Visible = false;
                 _pnlManualGuide.Visible = true;
                 _pnlAdvancedIfeo.Visible = _diag.EdgeInstalled;
-                _lblManualStatus.Text = "대기 중... 설정 후 돌아오면 자동 확인돼요.";
+                _lblManualStatus.Text = _settingsOpened ? Strings.T("w4.opened_settings") : Strings.T("w4.waiting");
                 _pollTimer.Start();
             }
         }
@@ -1119,7 +1282,7 @@ namespace EdgeRedirectorSetup
             {
                 _diag = fresh;
                 UpdateInstallResultCards();
-                AppendLog(_txtInstallLog, "확인 완료: 윈도우 기본 앱 연결이 EdgeRedirector로 바뀌었습니다!");
+                AppendLog(_txtInstallLog, Strings.T("w4.auto_detected"));
             }
         }
 
@@ -1131,13 +1294,14 @@ namespace EdgeRedirectorSetup
                 psi.FileName = "ms-settings:defaultapps";
                 psi.UseShellExecute = true;
                 Process.Start(psi);
-                _lblManualStatus.Text = "설정 창을 열었어요. 위 3단계를 따라 해주세요.";
+                _settingsOpened = true;
+                _lblManualStatus.Text = Strings.T("w4.opened_settings");
             }
             catch
             {
                 MessageBox.Show(
-                    "설정 창을 자동으로 열지 못했어요.\n[시작 → 설정 → 앱 → 기본 앱]을 직접 열어 EdgeRedirector를 검색해 주세요.",
-                    "기본 앱 설정 안내",
+                    Strings.T("w4.settings_fail"),
+                    Strings.T("w4.settings_fail_title"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
@@ -1149,8 +1313,8 @@ namespace EdgeRedirectorSetup
             if (_diag.IfeoStatus == IfeoState.Conflict)
             {
                 MessageBox.Show(
-                    "이미 비슷한 기능을 하는 프로그램(" + _diag.IfeoConflictDetail + ")이 켜져 있어요.\n서로 꼬이는 것을 막기 위해 자동으로 덮어쓰지 않았습니다.",
-                    "다른 프로그램 감지됨",
+                    Strings.F("w4.ifeo_conflict_msg", _diag.IfeoConflictDetail),
+                    Strings.T("w4.ifeo_conflict_title"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
                 return;
@@ -1161,6 +1325,7 @@ namespace EdgeRedirectorSetup
             _btnCancel.Enabled = false;
 
             string selfExe = Process.GetCurrentProcess().MainModule.FileName;
+            string currentLang = Strings.CurrentLanguage;
             System.Threading.Thread worker = new System.Threading.Thread(delegate()
             {
                 int exitCode = -1;
@@ -1169,7 +1334,7 @@ namespace EdgeRedirectorSetup
                 {
                     ProcessStartInfo psi = new ProcessStartInfo();
                     psi.FileName = selfExe;
-                    psi.Arguments = "/ifeo-apply";
+                    psi.Arguments = "/ifeo-apply /lang " + currentLang;
                     psi.UseShellExecute = true;
                     psi.Verb = "runas";
                     Process proc = Process.Start(psi);
@@ -1192,22 +1357,22 @@ namespace EdgeRedirectorSetup
 
                     if (canceled)
                     {
-                        AppendLog(_txtInstallLog, "관리자 권한 확인이 취소되었습니다.");
+                        AppendLog(_txtInstallLog, Strings.T("w4.ifeo_canceled"));
                     }
                     else if (exitCode == 0)
                     {
                         _diag = RegistryManager.Diagnose();
                         UpdateInstallResultCards();
-                        AppendLog(_txtInstallLog, "강제 연결(IFEO) 설정이 적용되었습니다.");
-                        MessageBox.Show("강제 연결 설정이 적용되었습니다.", "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        AppendLog(_txtInstallLog, Strings.T("w4.ifeo_ok_log"));
+                        MessageBox.Show(Strings.T("w4.ifeo_ok_msg"), "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                     else if (exitCode == 6)
                     {
-                        MessageBox.Show("다른 리다이렉트 프로그램이 감지되어 적용하지 않았습니다.", "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(Strings.T("w4.ifeo_conflict_code6"), "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                     else
                     {
-                        MessageBox.Show("강제 연결 설정을 적용하지 못했습니다. (코드 " + exitCode + ")", "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(Strings.F("w4.ifeo_fail_msg", exitCode), "EdgeRedirector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                 });
             });
@@ -1220,19 +1385,16 @@ namespace EdgeRedirectorSetup
             string target = GetFriendlyTargetBrowserName();
             if (_diag.ProtocolPointsToUs)
             {
-                _lblFinishStatus.Text = "EdgeRedirector 설치와 연결이 모두 끝났습니다. 이제 [" + target + "]로 열립니다.";
+                _lblFinishStatus.Text = Strings.F("w5.status_ok", target);
                 _lblFinishStatus.ForeColor = Color.FromArgb(24, 96, 48);
             }
             else
             {
-                _lblFinishStatus.Text = "프로그램은 설치되었지만 아직 윈도우 기본 앱에서 선택되지 않았을 수 있어요. 안 열리면 이전 단계로 돌아가 3단계를 따라 해주세요.";
+                _lblFinishStatus.Text = Strings.T("w5.status_pending");
                 _lblFinishStatus.ForeColor = WarnText;
             }
 
-            _lblTestExpect.Text =
-                "• 이 버튼을 눌렀을 때 엣지가 아니라 [" + target + "]에 안내 창이 열리면 성공이에요!\n" +
-                "• 표준 안전 테스트 페이지(example.com)로 열리며 위험하지 않습니다.\n" +
-                "• 만약 엣지가 열렸다면 아래 [이전] 버튼으로 돌아가 다시 확인해 주세요.";
+            _lblTestExpect.Text = Strings.F("w5.test_expect", target);
         }
 
         private void OnRunTestClick(object sender, EventArgs e)
@@ -1247,8 +1409,8 @@ namespace EdgeRedirectorSetup
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    "테스트 링크를 열지 못했어요. 이전 단계로 돌아가 설정을 한 번 더 확인해 주세요.\n\n세부 내용: " + ex.Message,
-                    "확인 안내",
+                    Strings.F("w5.test_fail", ex.Message),
+                    Strings.T("w5.test_fail_title"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
@@ -1257,9 +1419,11 @@ namespace EdgeRedirectorSetup
         private void ExecuteUninstall()
         {
             _uninstallDone = false;
+            _uninstallExitCode = 0;
             _operationRunning = true;
             _btnNext.Enabled = false;
             _txtUninstallLog.Clear();
+            _lblUninstallTitle.Text = Strings.T("uninst.heading_running");
             _pbUninstall.Value = 25;
 
             System.Threading.Thread worker = new System.Threading.Thread(delegate()
@@ -1272,18 +1436,19 @@ namespace EdgeRedirectorSetup
                 SafeInvoke(delegate
                 {
                     _operationRunning = false;
+                    _uninstallExitCode = code;
                     if (code == 0)
                     {
                         _pbUninstall.Value = 100;
-                        _lblUninstallTitle.Text = "제거가 완료되었습니다";
+                        _lblUninstallTitle.Text = Strings.T("uninst.heading_done");
                         _uninstallDone = true;
                         _btnNext.Enabled = true;
                     }
                     else
                     {
                         _pbUninstall.Value = 0;
-                        _lblUninstallTitle.Text = "제거를 마치지 못했습니다";
-                        AppendLog(_txtUninstallLog, "관리자 권한이 필요하거나 다른 문제가 있습니다. (코드 " + code + ")");
+                        _lblUninstallTitle.Text = Strings.T("uninst.heading_fail");
+                        AppendLog(_txtUninstallLog, Strings.F("uninst.fail_log", code));
                         _btnNext.Enabled = true;
                     }
                 });
@@ -1310,7 +1475,7 @@ namespace EdgeRedirectorSetup
                 return _browsers[0].DisplayName;
             }
 
-            return "기본 브라우저 (선택 필요)";
+            return Strings.T("browser.default_fallback");
         }
 
         private void SafeInvoke(Action action)
@@ -1328,20 +1493,15 @@ namespace EdgeRedirectorSetup
             }
         }
 
-        private Label AddHeading(Control parent, string text, int x, int y)
+        private Label AddHeading(Control parent, string text, int x, int y, int w)
         {
             Label lbl = new Label();
             lbl.Text = text;
             lbl.Font = new Font("Malgun Gothic", 13.5f, FontStyle.Bold, GraphicsUnit.Point);
             lbl.ForeColor = TextPrimary;
-            lbl.Bounds = new Rectangle(x, y, 502, 30);
+            lbl.Bounds = new Rectangle(x, y, w, 30);
             parent.Controls.Add(lbl);
             return lbl;
-        }
-
-        private Label AddBody(Control parent, string text, int x, int y, int w, int h)
-        {
-            return AddBody(parent, text, x, y, w, h, TextPrimary);
         }
 
         private Label AddBody(Control parent, string text, int x, int y, int w, int h, Color color)
@@ -1354,19 +1514,17 @@ namespace EdgeRedirectorSetup
             return lbl;
         }
 
-        private void AddStatusRow(Control parent, string title, string value, int y, Color valueColor)
+        private void AddStatusRow(Control parent, int y, out Label lblKey, out Label lblVal)
         {
-            Label lblKey = new Label();
-            lblKey.Text = title;
+            lblKey = new Label();
             lblKey.Font = new Font("Malgun Gothic", 9.2f, FontStyle.Bold, GraphicsUnit.Point);
             lblKey.ForeColor = TextMuted;
-            lblKey.Bounds = new Rectangle(18, y, 134, 34);
+            lblKey.Bounds = new Rectangle(18, y, 138, 36);
             parent.Controls.Add(lblKey);
 
-            Label lblVal = new Label();
-            lblVal.Text = value;
-            lblVal.ForeColor = valueColor;
-            lblVal.Bounds = new Rectangle(156, y, 330, 38);
+            lblVal = new Label();
+            lblVal.ForeColor = TextPrimary;
+            lblVal.Bounds = new Rectangle(160, y, 340, 40);
             parent.Controls.Add(lblVal);
         }
 

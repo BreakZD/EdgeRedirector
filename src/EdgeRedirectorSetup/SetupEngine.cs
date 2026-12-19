@@ -21,7 +21,7 @@ namespace EdgeRedirectorSetup
 
             if (log != null)
             {
-                log("프로그램 파일을 저장하는 중...");
+                log(Strings.T("eng.saving_files"));
             }
 
             ExtractEmbeddedRedirector(redirectorExe);
@@ -50,7 +50,7 @@ namespace EdgeRedirectorSetup
                 effectiveConfig = ConfigStore.LoadFromPath(configPath);
                 if (log != null)
                 {
-                    log("기존 브라우저 설정(config.ini)을 그대로 유지합니다.");
+                    log(Strings.T("eng.keep_config"));
                 }
             }
             else
@@ -58,13 +58,13 @@ namespace EdgeRedirectorSetup
                 effectiveConfig.Save();
                 if (log != null)
                 {
-                    log("브라우저 선택 설정을 저장했습니다.");
+                    log(Strings.T("eng.saved_config"));
                 }
             }
 
             if (log != null)
             {
-                log("내 계정 전용 링크 연결 설정을 등록하는 중...");
+                log(Strings.T("eng.registering"));
             }
 
             RegistryManager.RegisterHkcu(redirectorExe, uninstallerExe, effectiveConfig.HandleHolographic);
@@ -74,11 +74,11 @@ namespace EdgeRedirectorSetup
             {
                 if (diag.ProtocolPointsToUs)
                 {
-                    log("자동 연결 확인 완료: 이제 엣지 링크가 EdgeRedirector로 전달됩니다.");
+                    log(Strings.T("eng.done_auto"));
                 }
                 else
                 {
-                    log("등록 완료: 윈도우 설정에서 한 번만 EdgeRedirector를 선택하면 연결됩니다.");
+                    log(Strings.T("eng.done_manual"));
                 }
             }
 
@@ -102,13 +102,13 @@ namespace EdgeRedirectorSetup
                     {
                         if (log != null)
                         {
-                            log("IFEO 제거 실패: " + ifeoMsg);
+                            log(Strings.F("eng.ifeo_remove_fail", ifeoMsg));
                         }
                         return code;
                     }
                     if (log != null)
                     {
-                        log("고급 연결(IFEO) 설정을 제거했습니다.");
+                        log(Strings.T("eng.ifeo_removed"));
                     }
                 }
                 else
@@ -145,7 +145,7 @@ namespace EdgeRedirectorSetup
 
             if (log != null)
             {
-                log("내 계정 전용 링크 연결 설정을 정리하는 중...");
+                log(Strings.T("eng.unregistering"));
             }
             RegistryManager.UnregisterHkcu();
 
@@ -154,7 +154,7 @@ namespace EdgeRedirectorSetup
             {
                 if (log != null)
                 {
-                    log("제거가 완료되었습니다.");
+                    log(Strings.T("eng.removed_none"));
                 }
                 return 0;
             }
@@ -171,7 +171,7 @@ namespace EdgeRedirectorSetup
                 ScheduleSelfFolderDeletion(normDir);
                 if (log != null)
                 {
-                    log("프로그램 파일과 설정이 깨끗하게 삭제됩니다. (잠시 후 폴더 자동 정리)");
+                    log(Strings.T("eng.removed_delayed"));
                 }
             }
             else
@@ -188,7 +188,7 @@ namespace EdgeRedirectorSetup
 
                 if (log != null)
                 {
-                    log("모든 파일과 설정이 깨끗하게 삭제되었습니다.");
+                    log(Strings.T("eng.removed_all"));
                 }
             }
 
@@ -202,7 +202,7 @@ namespace EdgeRedirectorSetup
             {
                 if (stream == null)
                 {
-                    throw new InvalidOperationException("내장된 EdgeRedirector.exe 리소스를 찾을 수 없습니다.");
+                    throw new InvalidOperationException(Strings.T("eng.res_missing"));
                 }
 
                 string tempPath = destinationPath + ".tmp." + Guid.NewGuid().ToString("N");

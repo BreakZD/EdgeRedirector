@@ -99,8 +99,10 @@ Running `EdgeRedirectorSetup.exe` again opens Maintenance mode with two options:
   EdgeRedirector never writes `UserChoice`/`UserChoiceLatest` (protected by Windows 11 `UCPD.sys`) and never touches `MSEdgeHTM`. It validates every incoming URL against a strict `http` / `https` allowlist, rejecting `file:`, `javascript:`, `data:`, `edge://`, `ms-settings:`, argument injection, and redirect loops.
 - **I already used `MSEdgeRedirect` before. Will they conflict?**
   EdgeRedirector automatically detects existing IFEO hooks such as `MSEdgeRedirect` (`MSER1..4`), warns you in Step 1, and **never overwrites or deletes** entries created by another tool.
-- **Desktop Spotlight links still show an error or open Edge?**
-  Open Step 4 via **Change settings / Repair** and verify `MICROSOFT-EDGE` is assigned to **EdgeRedirector** in Windows Default Apps. On PCs with Edge still installed, Windows updates can occasionally call `msedge.exe` directly — use the optional **Apply forced redirect** button inside Step 4 (requires Admin).
+- **Desktop Spotlight links still show error `1155` or Windows hides `MICROSOFT-EDGE`?**
+  On **non-EEA Windows 11 (Build 26100–26300, including US & Korea)**, Microsoft hides `MICROSOFT-EDGE` from `Settings → Apps → Default apps` and refuses user-level `microsoft-edge:` redirects when Edge is completely deleted (even if `HKCU\Software\Classes\MSEdgeHTM` exists).
+  - **Recommended fix:** Reinstall Microsoft Edge (you never have to open or use it), then re-run EdgeRedirector and click **Apply forced redirect** (non-resident IFEO hook) in Step 4.
+  - **Wallpaper-only fix:** If you only want to stop Desktop Spotlight error popups, click **Open Background settings** and switch your wallpaper from *Windows spotlight* to *Picture* or *Slideshow*.
 
 ---
 
@@ -171,6 +173,7 @@ Windows 11에서 **바탕 화면 Windows 추천**, **시작 메뉴 검색**, **�
 ### 4. 자주 묻는 질문
 - **컴퓨터가 느려지거나 백그라운드에 상주하나요?** → 아니요. 링크를 클릭할 때만 잠깐 실행되고 즉시 종료됩니다.
 - **기존 브라우저·즐겨찾기·윈도우 파일은 안전한가요?** → 네. 관리자 권한 없이 내 계정 전용 설정만 바꾸며, `http` / `https` 웹 주소만 허용하고 위험한 주소 형식(`file:`, `javascript:`, `edge://` 등)과 무한 루프를 차단합니다.
+- **엣지를 삭제했는데 `연결된 앱이 없습니다(오류 1155)`가 계속 뜨고 기본 앱에 `MICROSOFT-EDGE`가 안 보이면?** → 한국·미국 등 비유럽 Windows 11(Build 26100~26300)에서는 Microsoft가 기본 앱 목록에서 `MICROSOFT-EDGE`를 숨기고, 엣지가 완전히 삭제된 상태의 `microsoft-edge:` 호출을 OS 레벨에서 차단합니다. **Edge를 다시 설치(안 쓰셔도 됨)한 뒤 4단계 `[강제 연결 적용]`을 누르시거나**, 바탕 화면 추천 오류만 없애려면 **배경 설정에서 `Windows 추천`을 사진으로 변경**하시면 됩니다.
 - **다른 도구(`MSEdgeRedirect`)가 이미 설치돼 있다면?** → 1단계에서 자동으로 알려주며, 기존 도구의 설정을 절대 덮어쓰거나 삭제하지 않습니다.
 
 ---

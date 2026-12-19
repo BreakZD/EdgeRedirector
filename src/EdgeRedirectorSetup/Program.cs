@@ -247,6 +247,7 @@ namespace EdgeRedirectorSetup
             sb.AppendLine("protocol_handler=" + diag.ProtocolResolvedExe);
             sb.AppendLine("protocol_progid=" + diag.ProtocolResolvedProgId);
             sb.AppendLine("protocol_points_to_us=" + (diag.ProtocolPointsToUs ? "true" : "false"));
+            sb.AppendLine("edge_removed_lockout=" + (diag.EdgeRemovedLockout ? "true" : "false"));
             sb.AppendLine("needs_default_apps_confirm=" + (diag.NeedsDefaultAppsConfirmation ? "true" : "false"));
             sb.AppendLine("mode=" + (string.Equals(cfg.Mode, "custom", StringComparison.OrdinalIgnoreCase) ? "override" : "dynamic"));
             sb.AppendLine("config_path=" + ConfigStore.GetConfigPath());

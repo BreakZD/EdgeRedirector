@@ -22,6 +22,7 @@ namespace EdgeRedirector.Tests
             TestRegistryDiagnosticsReadOnly();
             TestEdgeRedirectorArgParsing();
             TestLocalizationStrings();
+            TestBridgeAndLocalFileGuards();
 
             Console.WriteLine();
             Console.WriteLine("Result: " + _passed + " passed, " + _failed + " failed.");
@@ -349,6 +350,16 @@ namespace EdgeRedirector.Tests
             AssertEqual("Unknown language normalizes to en", "en", Strings.CurrentLanguage);
             AssertTrue("EN and KO strings differ", !string.Equals(enTitle, koTitle, StringComparison.Ordinal));
             AssertEqual("English heading matches", "Welcome to EdgeRedirector Setup", enTitle);
+        }
+
+        private static void TestBridgeAndLocalFileGuards()
+        {
+            Console.WriteLine("[Group] Edge ProgId classification guards");
+            AssertTrue("MSEdgeHTM is Edge ProgId", RegistryManager.IsBridgeableEdgeProgId("MSEdgeHTM"));
+            AssertTrue("msedgebhtml case-insensitive Edge ProgId", RegistryManager.IsBridgeableEdgeProgId("msedgebhtml"));
+            AssertTrue("ChromeHTML is NOT Edge ProgId", !RegistryManager.IsBridgeableEdgeProgId("ChromeHTML"));
+            AssertTrue("EdgeRedirector.URL is NOT Edge ProgId", !RegistryManager.IsBridgeableEdgeProgId("EdgeRedirector.URL"));
+            AssertTrue("Empty ProgId is NOT Edge ProgId", !RegistryManager.IsBridgeableEdgeProgId(""));
         }
 
         private static string SanitizeLabel(string s)

@@ -139,6 +139,11 @@ namespace EdgeRedirectorSetup
         private Panel _pnlIfeoBody;
         private Label _lblIfeoDesc;
         private Button _btnApplyIfeo;
+        private Panel _pnlLockoutCard;
+        private Label _lblLockoutTitle;
+        private Label _lblLockoutBody;
+        private Button _btnDownloadEdge;
+        private Button _btnBgSettings;
 
         // Finish controls
         private Label _lblW5Heading;
@@ -685,6 +690,28 @@ namespace EdgeRedirectorSetup
             _pnlAdvancedIfeo.Controls.Add(_pnlIfeoBody);
             p.Controls.Add(_pnlAdvancedIfeo);
 
+            // Non-EEA Windows 11 Edge-removed lockout card (stops pointless Default Apps loop)
+            _pnlLockoutCard = MakeCard(28, 166, 548, 304, InfoBg, InfoBorder);
+            _pnlLockoutCard.Visible = false;
+
+            _lblLockoutTitle = MakeLabel("", 18, 14, 512, 26, WarnText);
+            _lblLockoutTitle.Font = new Font("Malgun Gothic", 9.8f, FontStyle.Bold, GraphicsUnit.Point);
+            _pnlLockoutCard.Controls.Add(_lblLockoutTitle);
+
+            _lblLockoutBody = MakeLabel("", 18, 46, 512, 194, TextPrimary);
+            _lblLockoutBody.Font = new Font("Malgun Gothic", 9.0f, FontStyle.Regular, GraphicsUnit.Point);
+            _pnlLockoutCard.Controls.Add(_lblLockoutBody);
+
+            _btnDownloadEdge = MakeButton("", 18, 250, 224, 36, true);
+            _btnDownloadEdge.Click += OnDownloadEdgeClick;
+            _pnlLockoutCard.Controls.Add(_btnDownloadEdge);
+
+            _btnBgSettings = MakeButton("", 254, 250, 224, 36, false);
+            _btnBgSettings.Click += OnOpenBackgroundSettingsClick;
+            _pnlLockoutCard.Controls.Add(_btnBgSettings);
+
+            p.Controls.Add(_pnlLockoutCard);
+
             return p;
         }
 
@@ -832,12 +859,14 @@ namespace EdgeRedirectorSetup
             _lblW1RowEdgeVal.ForeColor = TextPrimary;
             _lblW1RowLinkVal.Text = _diag.ProtocolRedirectActive
                 ? Strings.T("w1.link.connected")
-                : (_diag.NeedsDefaultAppsConfirmation
-                    ? Strings.T("w1.link.pending_confirm")
-                    : (_diag.EdgeInstalled ? Strings.T("w1.link.edge") : Strings.T("w1.link.none")));
+                : (_diag.EdgeRemovedLockout
+                    ? Strings.T("w1.link.edge_removed_lockout")
+                    : (_diag.NeedsDefaultAppsConfirmation
+                        ? Strings.T("w1.link.pending_confirm")
+                        : (_diag.EdgeInstalled ? Strings.T("w1.link.edge") : Strings.T("w1.link.none"))));
             _lblW1RowLinkVal.ForeColor = _diag.ProtocolRedirectActive
                 ? SuccessBorder
-                : (_diag.NeedsDefaultAppsConfirmation ? WarnText : AccentBlue);
+                : ((_diag.EdgeRemovedLockout || _diag.NeedsDefaultAppsConfirmation) ? WarnText : AccentBlue);
             _lblW1RowConflictVal.Text = (_diag.IfeoStatus == IfeoState.Conflict)
                 ? Strings.F("w1.conflict.yes", RegistryManager.FormatIfeoConflictDetail(_diag))
                 : Strings.T("w1.conflict.no");
@@ -848,13 +877,21 @@ namespace EdgeRedirectorSetup
             _lblW2Heading.Text = Strings.T("w2.heading");
             _lblW2Body.Text = Strings.T("w2.body");
             _rbAuto.Text = Strings.T("w2.auto_title");
-            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !string.IsNullOrEmpty(_diag.DefaultBrowser.DisplayName))
+            if (_diag.DefaultBrowser != null && !_diag.DefaultBrowser.IsEdge && !_diag.DefaultBrowser.IsSelf && !string.IsNullOrEmpty(_diag.DefaultBrowser.DisplayName))
             {
                 _lblW2AutoDesc.Text = Strings.F("w2.auto_desc_with_name", _diag.DefaultBrowser.DisplayName);
             }
             else
             {
-                _lblW2AutoDesc.Text = Strings.T("w2.auto_desc_plain");
+                string effectiveName = GetFriendlyTargetBrowserName();
+                if (!string.IsNullOrEmpty(effectiveName) && effectiveName != Strings.T("browser.default_fallback"))
+                {
+                    _lblW2AutoDesc.Text = Strings.F("w2.auto_desc_with_name", effectiveName);
+                }
+                else
+                {
+                    _lblW2AutoDesc.Text = Strings.T("w2.auto_desc_plain");
+                }
             }
             _rbCustom.Text = Strings.T("w2.custom_title");
             _btnBrowse.Text = Strings.T("btn.browse");
@@ -898,6 +935,10 @@ namespace EdgeRedirectorSetup
             UpdateIfeoToggleText();
             _lblIfeoDesc.Text = Strings.T("w4.ifeo_desc");
             _btnApplyIfeo.Text = Strings.T("w4.ifeo_btn");
+            _lblLockoutTitle.Text = Strings.T("w4.lockout_title");
+            _lblLockoutBody.Text = Strings.F("w4.lockout_body", GetFriendlyTargetBrowserName());
+            _btnDownloadEdge.Text = Strings.T("w4.btn_download_edge");
+            _btnBgSettings.Text = Strings.T("w4.btn_bg_settings");
             if (_installDone)
             {
                 UpdateInstallResultCards();
@@ -1233,6 +1274,7 @@ namespace EdgeRedirectorSetup
             _pnlAutoSuccess.Visible = false;
             _pnlManualGuide.Visible = false;
             _pnlAdvancedIfeo.Visible = false;
+            _pnlLockoutCard.Visible = false;
             _pbInstall.Value = 20;
 
             ConfigStore configSnapshot = new ConfigStore();
@@ -1297,16 +1339,61 @@ namespace EdgeRedirectorSetup
                 _pollTimer.Stop();
                 _pnlManualGuide.Visible = false;
                 _pnlAdvancedIfeo.Visible = false;
+                _pnlLockoutCard.Visible = false;
                 _lblAutoSuccessText.Text = Strings.F("w4.ok_body", targetName);
                 _pnlAutoSuccess.Visible = true;
+            }
+            else if (_diag.EdgeRemovedLockout)
+            {
+                _pollTimer.Stop();
+                _pnlAutoSuccess.Visible = false;
+                _pnlManualGuide.Visible = false;
+                _pnlAdvancedIfeo.Visible = false;
+                _lblLockoutTitle.Text = Strings.T("w4.lockout_title");
+                _lblLockoutBody.Text = Strings.F("w4.lockout_body", targetName);
+                _pnlLockoutCard.Visible = true;
             }
             else
             {
                 _pnlAutoSuccess.Visible = false;
+                _pnlLockoutCard.Visible = false;
                 _pnlManualGuide.Visible = true;
                 _pnlAdvancedIfeo.Visible = _diag.EdgeInstalled;
+                // Auto-expand IFEO option when Edge is installed so non-EEA users immediately see the working button.
+                if (_diag.EdgeInstalled && !_ifeoExpanded)
+                {
+                    _ifeoExpanded = true;
+                    _pnlIfeoBody.Visible = true;
+                    UpdateIfeoToggleText();
+                }
                 _lblManualStatus.Text = _settingsOpened ? Strings.T("w4.opened_settings") : Strings.T("w4.waiting");
                 _pollTimer.Start();
+            }
+        }
+
+        private void OnDownloadEdgeClick(object sender, EventArgs e)
+        {
+            string err;
+            if (!BrowserResolver.LaunchUrl("https://www.microsoft.com/edge", _config, out err))
+            {
+                ShowLocalizedDialog(Strings.T("w4.edge_open_fail"), Strings.T("uninstall.info_title"), false, SystemIcons.Information);
+            }
+        }
+
+        private void OnOpenBackgroundSettingsClick(object sender, EventArgs e)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "ms-settings:personalization-background";
+                psi.UseShellExecute = true;
+                using (Process proc = Process.Start(psi))
+                {
+                }
+            }
+            catch
+            {
+                ShowLocalizedDialog(Strings.T("w4.settings_fail"), Strings.T("w4.settings_fail_title"), false, SystemIcons.Information);
             }
         }
 
@@ -1457,6 +1544,15 @@ namespace EdgeRedirectorSetup
 
             if (!_diag.ProtocolRedirectActive)
             {
+                if (_diag.EdgeRemovedLockout)
+                {
+                    ShowLocalizedDialog(
+                        Strings.T("w5.test_edge_removed_lockout"),
+                        Strings.T("w5.test_fail_title"),
+                        false,
+                        SystemIcons.Information);
+                    return;
+                }
                 DialogResult openNow = ShowLocalizedDialog(
                     Strings.T("w5.test_not_connected"),
                     Strings.T("w5.test_fail_title"),
@@ -1869,11 +1965,25 @@ namespace EdgeRedirectorSetup
                 _pbInstall.Value = 100;
                 _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_manual");
                 _pnlAutoSuccess.Visible = false;
+                _pnlLockoutCard.Visible = false;
                 _pnlManualGuide.Visible = true;
                 _pnlAdvancedIfeo.Visible = true;
                 _ifeoExpanded = true;
                 _pnlIfeoBody.Visible = true;
                 UpdateIfeoToggleText();
+                ShowPage(WizardPage.InstallAndVerify);
+            }
+            else if (screenName == "install_lockout")
+            {
+                _installDone = true;
+                _pbInstall.Value = 100;
+                _txtInstallLog.Text = "• " + Strings.T("eng.saving_files") + Environment.NewLine + "• " + Strings.T("eng.done_manual");
+                _pnlAutoSuccess.Visible = false;
+                _pnlManualGuide.Visible = false;
+                _pnlAdvancedIfeo.Visible = false;
+                _lblLockoutTitle.Text = Strings.T("w4.lockout_title");
+                _lblLockoutBody.Text = Strings.F("w4.lockout_body", GetFriendlyTargetBrowserName());
+                _pnlLockoutCard.Visible = true;
                 ShowPage(WizardPage.InstallAndVerify);
             }
             else if (screenName == "finish")

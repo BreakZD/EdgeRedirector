@@ -27,12 +27,7 @@ namespace EdgeRedirector
 
             ConfigStore config = ConfigStore.LoadReadOnly();
             string err;
-            if (!BrowserResolver.LaunchUrl(targetUrl, config, out err))
-            {
-                return 1;
-            }
-
-            return 0;
+            return BrowserResolver.LaunchUrl(targetUrl, config, out err) ? 0 : 1;
         }
 
         private static int HandleIfeoInvocation(string rawCommandLine)

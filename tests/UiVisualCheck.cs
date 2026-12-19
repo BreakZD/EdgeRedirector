@@ -40,6 +40,7 @@ namespace EdgeRedirector.UiQa
                 "summary",
                 "install_auto",
                 "install_manual",
+                "install_lockout",
                 "finish",
                 "maintenance",
                 "uninstall"

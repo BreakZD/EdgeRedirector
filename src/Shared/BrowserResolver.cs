@@ -549,7 +549,6 @@ namespace EdgeRedirector.Shared
 
             try
             {
-                // Short-TTL timestamp guard so long-lived browsers do NOT permanently fail future links.
                 Environment.SetEnvironmentVariable(HopEnvVar, nowTicks.ToString());
                 STARTUPINFO si = new STARTUPINFO();
                 si.cb = Marshal.SizeOf(typeof(STARTUPINFO));

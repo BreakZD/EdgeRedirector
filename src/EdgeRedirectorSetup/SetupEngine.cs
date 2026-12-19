@@ -72,7 +72,7 @@ namespace EdgeRedirectorSetup
             DiagnosticInfo diag = RegistryManager.Diagnose();
             if (log != null)
             {
-                if (diag.ProtocolPointsToUs)
+                if (diag.ProtocolRedirectActive)
                 {
                     log(Strings.T("eng.done_auto"));
                 }

@@ -29,6 +29,7 @@ namespace EdgeRedirector.Shared
         public bool ProtocolPointsToUs { get; set; }
         public bool ProtocolRedirectActive { get; set; }
         public bool NeedsDefaultAppsConfirmation { get; set; }
+        public bool EdgeRemovedLockout { get; set; }
         public string UserChoiceProgId { get; set; }
         public string UserChoiceLatestProgId { get; set; }
         public string UserChoiceLatestHash { get; set; }
@@ -237,6 +238,7 @@ namespace EdgeRedirector.Shared
                 @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\microsoft-edge\UserChoiceLatest", "Hash");
 
             string effectiveLatest = !string.IsNullOrWhiteSpace(info.UserChoiceLatestHash) ? info.UserChoiceLatestProgId : string.Empty;
+            string activeEdgeProgId = !string.IsNullOrWhiteSpace(effectiveLatest) ? effectiveLatest.Trim() : (info.UserChoiceProgId ?? string.Empty).Trim();
             bool userChoiceAligned = IsUserChoiceAlignedWithUs(info.UserChoiceProgId, effectiveLatest);
 
             string conflict;
@@ -247,11 +249,26 @@ namespace EdgeRedirector.Shared
             info.IfeoConflictDetail = conflict;
             info.IfeoConflictErrorType = conflictErrType;
 
-            // Windows 11 ShellExecuteEx checks UserChoiceLatest/UserChoice even when AssocQueryStringW falls back.
+            // On non-EEA Windows 11 Build 26100-26300, when Edge is removed and UserChoiceLatest stays locked to MSEdgeHTM,
+            // ShellExecuteExW("microsoft-edge:...") returns ERROR_NO_ASSOCIATION (1155) and MICROSOFT-EDGE is hidden in Default apps.
             info.ProtocolPointsToUs = assocPointsToUs && userChoiceAligned;
             info.ProtocolRedirectActive = info.ProtocolPointsToUs || (info.IfeoStatus == IfeoState.Ours);
-            info.NeedsDefaultAppsConfirmation = info.IsInstalled && !userChoiceAligned && (info.IfeoStatus != IfeoState.Ours);
+            info.EdgeRemovedLockout = !info.EdgeInstalled && !info.ProtocolRedirectActive && IsBridgeableEdgeProgId(activeEdgeProgId);
+            info.NeedsDefaultAppsConfirmation = info.IsInstalled && !info.ProtocolRedirectActive && !info.EdgeRemovedLockout;
             return info;
+        }
+
+        public static bool IsBridgeableEdgeProgId(string progId)
+        {
+            if (string.IsNullOrWhiteSpace(progId))
+            {
+                return false;
+            }
+            string p = progId.Trim();
+            return p.Equals("MSEdgeHTM", StringComparison.OrdinalIgnoreCase) ||
+                   p.Equals("MSEdgeBHTML", StringComparison.OrdinalIgnoreCase) ||
+                   p.Equals("MSEdgeDHTML", StringComparison.OrdinalIgnoreCase) ||
+                   p.Equals("MSEdgeMHT", StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsUserChoiceAlignedWithUs(string userChoiceProgId, string userChoiceLatestProgId)
@@ -408,6 +425,9 @@ namespace EdgeRedirector.Shared
                 DeleteProtocolKeyIfOwned("microsoft-edge-holographic", redirectorExePath);
             }
 
+            // Ensure any older test-build HKCU\Software\Classes\MSEdgeHTM owned by us is cleaned up.
+            DeleteProtocolKeyIfOwned("MSEdgeHTM", redirectorExePath);
+
             using (RegistryKey progIdKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgIdName))
             {
                 progIdKey.SetValue(null, "EdgeRedirector URL Handler", RegistryValueKind.String);
@@ -481,6 +501,7 @@ namespace EdgeRedirector.Shared
                 stateKey.SetValue("InstalledUtc", DateTime.UtcNow.ToString("o"), RegistryValueKind.String);
                 stateKey.SetValue("HolographicEnabled", handleHolographic ? 1 : 0, RegistryValueKind.DWord);
                 stateKey.SetValue("IfeoInstalled", hasOwnedIfeo ? 1 : 0, RegistryValueKind.DWord);
+                stateKey.DeleteValue("BridgedProgId", false);
                 stateKey.SetValue(OwnerValueName, Version, RegistryValueKind.String);
             }
 
@@ -508,8 +529,15 @@ namespace EdgeRedirector.Shared
         public static void UnregisterHkcu()
         {
             string exePath = GetRedirectorExePath();
+            string recordedBridged = ReadRegString(Registry.CurrentUser, StateKeyPath, "BridgedProgId");
             DeleteProtocolKeyIfOwned("microsoft-edge", exePath);
             DeleteProtocolKeyIfOwned("microsoft-edge-holographic", exePath);
+            if (!string.IsNullOrEmpty(recordedBridged) && IsBridgeableEdgeProgId(recordedBridged))
+            {
+                DeleteProtocolKeyIfOwned(recordedBridged.Trim(), exePath);
+            }
+            // Safety sweep in case State key was already missing.
+            DeleteProtocolKeyIfOwned("MSEdgeHTM", exePath);
 
             try
             {

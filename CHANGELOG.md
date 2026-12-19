@@ -5,7 +5,7 @@
 Initial public release of **EdgeRedirector**.
 
 ### Highlights
-- Single zero-dependency Windows GUI setup wizard (`EdgeRedirectorSetup.exe`) built with inbox .NET Framework 4.x `csc.exe`.
+- Single zero-dependency Windows GUI setup wizard (`EdgeRedirectorSetup.exe`) built with inbox .NET Framework 4.x `csc.exe`, featuring a custom Windows 11 Fluent multi-resolution app icon (`16`–`256px`).
 - Non-resident, write-once architecture: zero background processes, services, or tray daemons.
 - Zero-admin per-user (`HKCU`) protocol handler for `microsoft-edge:` (and optional `microsoft-edge-holographic:`).
 - Dynamic runtime resolution of the true system default HTTPS browser via Win32 `AssocQueryStringW` (compatible with Windows 11 Build 26300+ `UCPD` / `UserChoiceLatest`).

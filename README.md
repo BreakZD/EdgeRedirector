@@ -1,11 +1,15 @@
-# EdgeRedirector
+<p align="center">
+  <img src="assets/icon-256.png" width="88" height="88" alt="EdgeRedirector icon" />
+</p>
+
+<h1 align="center">EdgeRedirector</h1>
 
 **Redirect Windows 11 Microsoft Edge system links straight to your default browser — with one tiny, non-resident setup EXE.**
 
 In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widgets**, and similar system UIs use the `microsoft-edge:` protocol instead of your default browser. If you use Chrome, Firefox, Brave, Vivaldi, or Naver Whale — or if you uninstalled Edge — those links either force Edge open or show an error dialog.
 
 **EdgeRedirector** fixes this cleanly in under 30 seconds:
-- **Single zero-dependency EXE** (~177 KB) built with inbox Windows `.NET Framework 4.x`.
+- **Single zero-dependency EXE** (~450 KB, including multi-resolution Fluent icon) built with inbox Windows `.NET Framework 4.x`.
 - **No background process** — zero services, tray icons, or startup entries.
 - **No admin rights required** for normal setup (writes only per-user `HKCU` entries).
 - **Bilingual GUI** — **English** default, switch live to **한국어** anytime in the sidebar.

@@ -27,7 +27,11 @@ $sharedSources = @(
     (Join-Path $root 'src\Shared\RegistryManager.cs')
 )
 
-# 1. Build lightweight redirector binary (EdgeRedirector.exe) with its own manifest
+# 1. Build lightweight redirector binary (EdgeRedirector.exe) with its own manifest & icon
+$iconPath = Join-Path $root 'assets\EdgeRedirector.ico'
+if (-not (Test-Path $iconPath)) {
+    throw "Icon file not found: $iconPath"
+}
 $redirectorOut = Join-Path $buildDir 'EdgeRedirector.exe'
 $redirectorManifest = Join-Path $root 'src\EdgeRedirector\app.manifest'
 $redirectorSources = $sharedSources + @((Join-Path $root 'src\EdgeRedirector\Program.cs'))
@@ -41,6 +45,7 @@ $args1 = @(
     '/codepage:65001',
     '/reference:System.dll',
     '/reference:System.Core.dll',
+    "/win32icon:$iconPath",
     "/win32manifest:$redirectorManifest",
     "/out:$redirectorOut"
 ) + $redirectorSources
@@ -72,6 +77,7 @@ $args2 = @(
     '/reference:System.Core.dll',
     '/reference:System.Drawing.dll',
     '/reference:System.Windows.Forms.dll',
+    "/win32icon:$iconPath",
     "/win32manifest:$manifestPath",
     "/resource:$redirectorOut,EdgeRedirector.exe",
     "/out:$setupOut"

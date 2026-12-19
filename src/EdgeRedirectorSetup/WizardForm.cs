@@ -50,7 +50,10 @@ namespace EdgeRedirectorSetup
         private Font _stepFontPending;
 
         // Chrome layout
+        private Icon _appIcon;
+        private Bitmap _appIconBitmap;
         private Panel _sidebar;
+        private PictureBox _pbBrandIcon;
         private Label _lblSubBrand;
         private Label _lblLangTitle;
         private ComboBox _cbLang;
@@ -229,12 +232,37 @@ namespace EdgeRedirectorSetup
             _sidebar.Dock = DockStyle.Left;
             _sidebar.BackColor = SidebarBg;
 
-            Label brand = MakeLabel("EdgeRedirector", 18, 20, 180, 28, TextPrimary);
-            brand.Font = new Font("Malgun Gothic", 12.5f, FontStyle.Bold, GraphicsUnit.Point);
+            try
+            {
+                _appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (_appIcon != null)
+                {
+                    Icon = _appIcon;
+                    _appIconBitmap = _appIcon.ToBitmap();
+                }
+            }
+            catch
+            {
+                // Non-fatal: continue without custom icon if extraction fails.
+            }
+
+            _pbBrandIcon = new PictureBox();
+            _pbBrandIcon.Bounds = new Rectangle(18, 19, 28, 28);
+            _pbBrandIcon.SizeMode = PictureBoxSizeMode.Zoom;
+            _pbBrandIcon.BackColor = Color.Transparent;
+            if (_appIconBitmap != null)
+            {
+                _pbBrandIcon.Image = _appIconBitmap;
+            }
+            _sidebar.Controls.Add(_pbBrandIcon);
+
+            Label brand = MakeLabel("EdgeRedirector", 53, 19, 148, 28, TextPrimary);
+            brand.Font = new Font("Malgun Gothic", 12.2f, FontStyle.Bold, GraphicsUnit.Point);
             brand.ForeColor = AccentBlue;
+            brand.TextAlign = ContentAlignment.MiddleLeft;
             _sidebar.Controls.Add(brand);
 
-            _lblSubBrand = MakeLabel("", 18, 50, 180, 40, TextMuted);
+            _lblSubBrand = MakeLabel("", 18, 52, 180, 40, TextMuted);
             _lblSubBrand.Font = new Font("Malgun Gothic", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
             _sidebar.Controls.Add(_lblSubBrand);
 
@@ -356,6 +384,9 @@ namespace EdgeRedirectorSetup
                 if (_stepFontActive != null) { _stepFontActive.Dispose(); _stepFontActive = null; }
                 if (_stepFontDone != null) { _stepFontDone.Dispose(); _stepFontDone = null; }
                 if (_stepFontPending != null) { _stepFontPending.Dispose(); _stepFontPending = null; }
+                if (_pbBrandIcon != null) { _pbBrandIcon.Image = null; }
+                if (_appIconBitmap != null) { _appIconBitmap.Dispose(); _appIconBitmap = null; }
+                if (_appIcon != null) { _appIcon.Dispose(); _appIcon = null; }
             };
 
             AcceptButton = _btnNext;

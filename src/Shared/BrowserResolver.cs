@@ -345,32 +345,177 @@ namespace EdgeRedirector.Shared
             List<BrowserInfo> list = new List<BrowserInfo>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+            // Layer 1: StartMenuInternet registrations (64-bit, 32-bit, per-user)
             ScanStartMenuInternet(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Clients\StartMenuInternet", list, seen);
             ScanStartMenuInternet(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Clients\StartMenuInternet", list, seen);
             ScanStartMenuInternet(RegistryHive.CurrentUser, RegistryView.Default, @"Software\Clients\StartMenuInternet", list, seen);
 
+            // Layer 2: RegisteredApplications with both http and https URLAssociations
+            ScanRegisteredApplications(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\RegisteredApplications", list, seen);
+            ScanRegisteredApplications(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\RegisteredApplications", list, seen);
+            ScanRegisteredApplications(RegistryHive.CurrentUser, RegistryView.Default, @"Software\RegisteredApplications", list, seen);
+
+            // Layer 3: Known browser executables under App Paths
+            ScanKnownAppPaths(RegistryHive.LocalMachine, RegistryView.Registry64, list, seen);
+            ScanKnownAppPaths(RegistryHive.LocalMachine, RegistryView.Registry32, list, seen);
+            ScanKnownAppPaths(RegistryHive.CurrentUser, RegistryView.Default, list, seen);
+
+            // Layer 4: Comprehensive filesystem fallback paths (stable, beta, dev, canary, per-user, MSIX/WindowsApps)
             string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 
+            // Naver Whale (64-bit, 32-bit, LocalAppData, Beta)
+            AddKnownCandidate("Naver Whale", Path.Combine(programFiles, @"Naver\Naver Whale\Application\whale.exe"), list, seen);
+            AddKnownCandidate("Naver Whale", Path.Combine(programFilesX86, @"Naver\Naver Whale\Application\whale.exe"), list, seen);
+            AddKnownCandidate("Naver Whale", Path.Combine(localAppData, @"Naver\Naver Whale\Application\whale.exe"), list, seen);
+            AddKnownCandidate("Naver Whale Beta", Path.Combine(programFiles, @"Naver\Naver Whale Beta\Application\whale.exe"), list, seen);
+            AddKnownCandidate("Naver Whale Beta", Path.Combine(programFilesX86, @"Naver\Naver Whale Beta\Application\whale.exe"), list, seen);
+            AddKnownCandidate("Naver Whale Beta", Path.Combine(localAppData, @"Naver\Naver Whale Beta\Application\whale.exe"), list, seen);
+
+            // Google Chrome (Stable, Beta, Dev, Canary)
             AddKnownCandidate("Google Chrome", Path.Combine(programFiles, @"Google\Chrome\Application\chrome.exe"), list, seen);
             AddKnownCandidate("Google Chrome", Path.Combine(programFilesX86, @"Google\Chrome\Application\chrome.exe"), list, seen);
             AddKnownCandidate("Google Chrome", Path.Combine(localAppData, @"Google\Chrome\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Beta", Path.Combine(programFiles, @"Google\Chrome Beta\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Beta", Path.Combine(programFilesX86, @"Google\Chrome Beta\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Beta", Path.Combine(localAppData, @"Google\Chrome Beta\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Dev", Path.Combine(programFiles, @"Google\Chrome Dev\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Dev", Path.Combine(programFilesX86, @"Google\Chrome Dev\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Dev", Path.Combine(localAppData, @"Google\Chrome Dev\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Google Chrome Canary", Path.Combine(localAppData, @"Google\Chrome SxS\Application\chrome.exe"), list, seen);
+
+            // Mozilla Firefox (Stable, Developer Edition, Nightly)
             AddKnownCandidate("Mozilla Firefox", Path.Combine(programFiles, @"Mozilla Firefox\firefox.exe"), list, seen);
             AddKnownCandidate("Mozilla Firefox", Path.Combine(programFilesX86, @"Mozilla Firefox\firefox.exe"), list, seen);
+            AddKnownCandidate("Mozilla Firefox", Path.Combine(localAppData, @"Mozilla Firefox\firefox.exe"), list, seen);
+            AddKnownCandidate("Firefox Developer Edition", Path.Combine(programFiles, @"Firefox Developer Edition\firefox.exe"), list, seen);
+            AddKnownCandidate("Firefox Developer Edition", Path.Combine(programFilesX86, @"Firefox Developer Edition\firefox.exe"), list, seen);
+            AddKnownCandidate("Firefox Nightly", Path.Combine(programFiles, @"Firefox Nightly\firefox.exe"), list, seen);
+            AddKnownCandidate("Firefox Nightly", Path.Combine(programFilesX86, @"Firefox Nightly\firefox.exe"), list, seen);
+
+            // Brave (Stable, Beta, Nightly)
             AddKnownCandidate("Brave", Path.Combine(programFiles, @"BraveSoftware\Brave-Browser\Application\brave.exe"), list, seen);
+            AddKnownCandidate("Brave", Path.Combine(programFilesX86, @"BraveSoftware\Brave-Browser\Application\brave.exe"), list, seen);
             AddKnownCandidate("Brave", Path.Combine(localAppData, @"BraveSoftware\Brave-Browser\Application\brave.exe"), list, seen);
-            AddKnownCandidate("Naver Whale", Path.Combine(programFiles, @"Naver\Naver Whale\Application\whale.exe"), list, seen);
-            AddKnownCandidate("Naver Whale", Path.Combine(programFilesX86, @"Naver\Naver Whale\Application\whale.exe"), list, seen);
+            AddKnownCandidate("Brave Beta", Path.Combine(programFiles, @"BraveSoftware\Brave-Browser-Beta\Application\brave.exe"), list, seen);
+            AddKnownCandidate("Brave Beta", Path.Combine(localAppData, @"BraveSoftware\Brave-Browser-Beta\Application\brave.exe"), list, seen);
+            AddKnownCandidate("Brave Nightly", Path.Combine(programFiles, @"BraveSoftware\Brave-Browser-Nightly\Application\brave.exe"), list, seen);
+            AddKnownCandidate("Brave Nightly", Path.Combine(localAppData, @"BraveSoftware\Brave-Browser-Nightly\Application\brave.exe"), list, seen);
+
+            // Vivaldi
             AddKnownCandidate("Vivaldi", Path.Combine(localAppData, @"Vivaldi\Application\vivaldi.exe"), list, seen);
             AddKnownCandidate("Vivaldi", Path.Combine(programFiles, @"Vivaldi\Application\vivaldi.exe"), list, seen);
+            AddKnownCandidate("Vivaldi", Path.Combine(programFilesX86, @"Vivaldi\Application\vivaldi.exe"), list, seen);
+
+            // Opera / Opera GX / Opera Air
             AddKnownCandidate("Opera", Path.Combine(localAppData, @"Programs\Opera\opera.exe"), list, seen);
+            AddKnownCandidate("Opera", Path.Combine(programFiles, @"Opera\opera.exe"), list, seen);
+            AddKnownCandidate("Opera", Path.Combine(localAppData, @"Programs\Opera\launcher.exe"), list, seen);
+            AddKnownCandidate("Opera", Path.Combine(programFiles, @"Opera\launcher.exe"), list, seen);
             AddKnownCandidate("Opera GX", Path.Combine(localAppData, @"Programs\Opera GX\opera.exe"), list, seen);
+            AddKnownCandidate("Opera GX", Path.Combine(localAppData, @"Programs\Opera GX\launcher.exe"), list, seen);
+            AddKnownCandidate("Opera Air", Path.Combine(localAppData, @"Programs\Opera Air\opera.exe"), list, seen);
+
+            // MSIX / WindowsApps browsers
+            AddKnownCandidate("Arc", Path.Combine(localAppData, @"Microsoft\WindowsApps\Arc.exe"), list, seen);
+            AddKnownCandidate("DuckDuckGo", Path.Combine(localAppData, @"Microsoft\WindowsApps\DuckDuckGo.exe"), list, seen);
+            AddKnownCandidate("Dia", Path.Combine(localAppData, @"Microsoft\WindowsApps\Dia.exe"), list, seen);
+
+            // Indie / Privacy / Power-User browsers
             AddKnownCandidate("Zen Browser", Path.Combine(programFiles, @"Zen Browser\zen.exe"), list, seen);
+            AddKnownCandidate("Zen Browser", Path.Combine(localAppData, @"Zen Browser\zen.exe"), list, seen);
+            AddKnownCandidate("Floorp", Path.Combine(programFiles, @"Ablaze Floorp\floorp.exe"), list, seen);
+            AddKnownCandidate("Floorp", Path.Combine(programFiles, @"Floorp\floorp.exe"), list, seen);
+            AddKnownCandidate("Floorp", Path.Combine(localAppData, @"Floorp\floorp.exe"), list, seen);
+            AddKnownCandidate("LibreWolf", Path.Combine(programFiles, @"LibreWolf\librewolf.exe"), list, seen);
+            AddKnownCandidate("LibreWolf", Path.Combine(localAppData, @"LibreWolf\librewolf.exe"), list, seen);
             AddKnownCandidate("Waterfox", Path.Combine(programFiles, @"Waterfox\waterfox.exe"), list, seen);
+            AddKnownCandidate("Waterfox", Path.Combine(localAppData, @"Waterfox\waterfox.exe"), list, seen);
+            AddKnownCandidate("Mullvad Browser", Path.Combine(programFiles, @"Mullvad Browser\mullvadbrowser.exe"), list, seen);
+            AddKnownCandidate("Mullvad Browser", Path.Combine(localAppData, @"Mullvad Browser\mullvadbrowser.exe"), list, seen);
+            if (!string.IsNullOrEmpty(desktop))
+            {
+                AddKnownCandidate("Tor Browser", Path.Combine(desktop, @"Tor Browser\Browser\firefox.exe"), list, seen);
+            }
+            AddKnownCandidate("Tor Browser", Path.Combine(localAppData, @"Tor Browser\Browser\firefox.exe"), list, seen);
+            AddKnownCandidate("Thorium", Path.Combine(localAppData, @"Thorium\Application\thorium.exe"), list, seen);
+            AddKnownCandidate("Thorium", Path.Combine(programFiles, @"Thorium\Application\thorium.exe"), list, seen);
+            AddKnownCandidate("Chromium", Path.Combine(localAppData, @"Chromium\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Chromium", Path.Combine(programFiles, @"Chromium\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Yandex Browser", Path.Combine(localAppData, @"Yandex\YandexBrowser\Application\browser.exe"), list, seen);
+            AddKnownCandidate("Yandex Browser", Path.Combine(programFilesX86, @"Yandex\YandexBrowser\Application\browser.exe"), list, seen);
+            AddKnownCandidate("Comet", Path.Combine(localAppData, @"Perplexity\Comet\Application\comet.exe"), list, seen);
+            AddKnownCandidate("Pale Moon", Path.Combine(programFiles, @"Pale Moon\palemoon.exe"), list, seen);
+            AddKnownCandidate("Pale Moon", Path.Combine(programFilesX86, @"Pale Moon\palemoon.exe"), list, seen);
+            AddKnownCandidate("SeaMonkey", Path.Combine(programFiles, @"SeaMonkey\seamonkey.exe"), list, seen);
+            AddKnownCandidate("SeaMonkey", Path.Combine(programFilesX86, @"SeaMonkey\seamonkey.exe"), list, seen);
+            AddKnownCandidate("Slimjet", Path.Combine(programFiles, @"Slimjet\slimjet.exe"), list, seen);
+            AddKnownCandidate("Slimjet", Path.Combine(programFilesX86, @"Slimjet\slimjet.exe"), list, seen);
+            AddKnownCandidate("Cent Browser", Path.Combine(localAppData, @"CentBrowser\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Cent Browser", Path.Combine(programFiles, @"CentBrowser\Application\chrome.exe"), list, seen);
+            AddKnownCandidate("Maxthon", Path.Combine(localAppData, @"Maxthon\Maxthon.exe"), list, seen);
+            AddKnownCandidate("Maxthon", Path.Combine(programFiles, @"Maxthon\Maxthon.exe"), list, seen);
+            AddKnownCandidate("Sidekick", Path.Combine(localAppData, @"Sidekick\Application\sidekick.exe"), list, seen);
+            AddKnownCandidate("Wavebox", Path.Combine(localAppData, @"WaveboxApp\Application\wavebox.exe"), list, seen);
+            AddKnownCandidate("Falkon", Path.Combine(programFiles, @"Falkon\bin\falkon.exe"), list, seen);
+            AddKnownCandidate("Midori", Path.Combine(programFiles, @"Midori Browser\midori.exe"), list, seen);
+            AddKnownCandidate("SRWare Iron", Path.Combine(programFiles, @"SRWare Iron (64-Bit)\chrome.exe"), list, seen);
 
             list.Sort(CompareBrowserPriority);
             return list;
+        }
+
+        public static bool IsNonBrowserSystemBinary(string exePath)
+        {
+            string file = SafeGetFileName(exePath).ToLowerInvariant();
+            if (string.IsNullOrEmpty(file))
+            {
+                return true;
+            }
+            return file == "iexplore.exe" ||
+                   file == "explorer.exe" ||
+                   file == "launchwinapp.exe" ||
+                   file == "rundll32.exe" ||
+                   file == "cmd.exe" ||
+                   file == "powershell.exe" ||
+                   file == "pwsh.exe" ||
+                   file == "mshta.exe" ||
+                   file == "wscript.exe" ||
+                   file == "cscript.exe" ||
+                   file == "conhost.exe" ||
+                   file == "control.exe";
+        }
+
+        public static string CleanFriendlyDisplayName(string rawName, string exePath)
+        {
+            string trimmed = (rawName ?? string.Empty).Trim();
+            if (!string.IsNullOrEmpty(trimmed) && !trimmed.StartsWith("@", StringComparison.Ordinal))
+            {
+                return trimmed;
+            }
+
+            if (!string.IsNullOrEmpty(exePath) && SafeFileExists(exePath))
+            {
+                try
+                {
+                    FileVersionInfo vi = FileVersionInfo.GetVersionInfo(exePath);
+                    if (!string.IsNullOrWhiteSpace(vi.ProductName))
+                    {
+                        return vi.ProductName.Trim();
+                    }
+                    if (!string.IsNullOrWhiteSpace(vi.FileDescription))
+                    {
+                        return vi.FileDescription.Trim();
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return SafeGetFileNameWithoutExtension(exePath);
         }
 
         public static int GetBrowserPriority(string exePath, string displayName)
@@ -378,9 +523,17 @@ namespace EdgeRedirector.Shared
             string file = SafeGetFileName(exePath).ToLowerInvariant();
             string name = (displayName ?? string.Empty).ToLowerInvariant();
 
-            if (file == "chrome.exe" || name.Contains("google chrome"))
+            if (file == "chrome.exe" && (name.Contains("google chrome") || (!name.Contains("chromium") && !name.Contains("cent") && !name.Contains("iron"))))
             {
                 return 1;
+            }
+            if (name.Contains("google chrome"))
+            {
+                return 1;
+            }
+            if (name.Contains("tor browser"))
+            {
+                return 16;
             }
             if (file == "firefox.exe" || name.Contains("firefox"))
             {
@@ -405,6 +558,50 @@ namespace EdgeRedirector.Shared
             if (file == "arc.exe" || name.Contains("arc"))
             {
                 return 7;
+            }
+            if (file == "zen.exe" || name.Contains("zen browser"))
+            {
+                return 8;
+            }
+            if (file == "floorp.exe" || name.Contains("floorp"))
+            {
+                return 9;
+            }
+            if (file == "librewolf.exe" || name.Contains("librewolf"))
+            {
+                return 10;
+            }
+            if (file == "waterfox.exe" || name.Contains("waterfox"))
+            {
+                return 11;
+            }
+            if (file == "duckduckgo.exe" || name.Contains("duckduckgo"))
+            {
+                return 12;
+            }
+            if (file == "thorium.exe" || name.Contains("thorium"))
+            {
+                return 13;
+            }
+            if (name.Contains("yandex"))
+            {
+                return 14;
+            }
+            if (file == "mullvadbrowser.exe" || name.Contains("mullvad"))
+            {
+                return 15;
+            }
+            if (file == "comet.exe" || name.Contains("comet"))
+            {
+                return 17;
+            }
+            if (file == "dia.exe" || name.Contains("dia"))
+            {
+                return 18;
+            }
+            if (file == "chromium.exe" || name.Contains("chromium"))
+            {
+                return 19;
             }
             return 100;
         }
@@ -468,20 +665,47 @@ namespace EdgeRedirector.Shared
                             }
 
                             string displayName = appKey.GetValue(null) as string;
+                            string httpsProgId = string.Empty;
+                            using (RegistryKey capKey = appKey.OpenSubKey("Capabilities"))
+                            {
+                                if (capKey != null)
+                                {
+                                    string capAppName = capKey.GetValue("ApplicationName") as string;
+                                    if (!string.IsNullOrWhiteSpace(capAppName) && !capAppName.Trim().StartsWith("@", StringComparison.Ordinal))
+                                    {
+                                        displayName = capAppName.Trim();
+                                    }
+                                    using (RegistryKey urlAssoc = capKey.OpenSubKey("URLAssociations"))
+                                    {
+                                        if (urlAssoc != null)
+                                        {
+                                            httpsProgId = urlAssoc.GetValue("https") as string;
+                                        }
+                                    }
+                                }
+                            }
                             if (string.IsNullOrWhiteSpace(displayName))
                             {
                                 displayName = names[i];
                             }
 
+                            string exe = string.Empty;
                             using (RegistryKey cmdKey = appKey.OpenSubKey(@"shell\open\command"))
                             {
-                                if (cmdKey == null)
+                                if (cmdKey != null)
                                 {
-                                    continue;
+                                    string cmd = cmdKey.GetValue(null) as string;
+                                    exe = ExtractExeFromCommand(cmd);
                                 }
+                            }
 
-                                string cmd = cmdKey.GetValue(null) as string;
-                                string exe = ExtractExeFromCommand(cmd);
+                            if (string.IsNullOrEmpty(exe) && !string.IsNullOrWhiteSpace(httpsProgId))
+                            {
+                                exe = ResolveExeFromProgId(httpsProgId);
+                            }
+
+                            if (!string.IsNullOrEmpty(exe))
+                            {
                                 AddKnownCandidate(displayName, exe, list, seen);
                             }
                         }
@@ -494,6 +718,180 @@ namespace EdgeRedirector.Shared
             }
         }
 
+        private static void ScanRegisteredApplications(RegistryHive hive, RegistryView view, string regAppsPath, List<BrowserInfo> list, HashSet<string> seen)
+        {
+            try
+            {
+                using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, view))
+                using (RegistryKey regApps = baseKey.OpenSubKey(regAppsPath))
+                {
+                    if (regApps == null)
+                    {
+                        return;
+                    }
+
+                    string[] valueNames = regApps.GetValueNames();
+                    for (int i = 0; i < valueNames.Length; i++)
+                    {
+                        string appValueName = valueNames[i];
+                        string capPath = regApps.GetValue(appValueName) as string;
+                        if (string.IsNullOrWhiteSpace(capPath))
+                        {
+                            continue;
+                        }
+
+                        using (RegistryKey capKey = baseKey.OpenSubKey(capPath))
+                        {
+                            if (capKey == null)
+                            {
+                                continue;
+                            }
+
+                            using (RegistryKey urlAssoc = capKey.OpenSubKey("URLAssociations"))
+                            {
+                                if (urlAssoc == null)
+                                {
+                                    continue;
+                                }
+
+                                string httpProgId = urlAssoc.GetValue("http") as string;
+                                string httpsProgId = urlAssoc.GetValue("https") as string;
+                                // Require BOTH http and https to filter out non-browser apps cleanly.
+                                if (string.IsNullOrWhiteSpace(httpProgId) || string.IsNullOrWhiteSpace(httpsProgId))
+                                {
+                                    continue;
+                                }
+
+                                string exe = ResolveExeFromProgId(httpsProgId);
+                                if (string.IsNullOrEmpty(exe))
+                                {
+                                    exe = ResolveExeFromProgId(httpProgId);
+                                }
+                                if (string.IsNullOrEmpty(exe))
+                                {
+                                    continue;
+                                }
+
+                                string appName = capKey.GetValue("ApplicationName") as string;
+                                if (string.IsNullOrWhiteSpace(appName) || appName.Trim().StartsWith("@", StringComparison.Ordinal))
+                                {
+                                    appName = appValueName;
+                                }
+                                AddKnownCandidate(appName, exe, list, seen);
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore unreadable registry branch.
+            }
+        }
+
+        private static void ScanKnownAppPaths(RegistryHive hive, RegistryView view, List<BrowserInfo> list, HashSet<string> seen)
+        {
+            string[] exeNames = new string[]
+            {
+                "chrome.exe", "whale.exe", "firefox.exe", "brave.exe", "vivaldi.exe", "opera.exe",
+                "zen.exe", "waterfox.exe", "floorp.exe", "librewolf.exe", "arc.exe", "duckduckgo.exe",
+                "thorium.exe", "comet.exe", "dia.exe", "palemoon.exe", "basilisk.exe", "seamonkey.exe",
+                "slimjet.exe", "cent.exe", "maxthon.exe", "sidekick.exe", "mullvadbrowser.exe",
+                "falkon.exe", "midori.exe", "wavebox.exe", "chromium.exe", "browser.exe"
+            };
+
+            try
+            {
+                using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, view))
+                using (RegistryKey appPaths = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"))
+                {
+                    if (appPaths == null)
+                    {
+                        return;
+                    }
+
+                    for (int i = 0; i < exeNames.Length; i++)
+                    {
+                        string exeName = exeNames[i];
+                        using (RegistryKey entry = appPaths.OpenSubKey(exeName))
+                        {
+                            if (entry == null)
+                            {
+                                continue;
+                            }
+
+                            string exe = NormalizePathSafe(entry.GetValue(null) as string);
+                            if (string.IsNullOrEmpty(exe))
+                            {
+                                continue;
+                            }
+
+                            // Guard generic browser.exe strictly to Yandex Browser paths.
+                            if (string.Equals(exeName, "browser.exe", StringComparison.OrdinalIgnoreCase) &&
+                                exe.IndexOf("Yandex", StringComparison.OrdinalIgnoreCase) < 0)
+                            {
+                                continue;
+                            }
+
+                            AddKnownCandidate(string.Empty, exe, list, seen);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore unreadable registry branch.
+            }
+        }
+
+        private static string ResolveExeFromProgId(string progId)
+        {
+            if (string.IsNullOrWhiteSpace(progId))
+            {
+                return string.Empty;
+            }
+            string subPath = @"Software\Classes\" + progId.Trim() + @"\shell\open\command";
+            try
+            {
+                using (RegistryKey hkcuCmd = Registry.CurrentUser.OpenSubKey(subPath))
+                {
+                    if (hkcuCmd != null)
+                    {
+                        string exe = ExtractExeFromCommand(hkcuCmd.GetValue(null) as string);
+                        if (!string.IsNullOrEmpty(exe))
+                        {
+                            return exe;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            string hklmSubPath = @"SOFTWARE\Classes\" + progId.Trim() + @"\shell\open\command";
+            try
+            {
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey hklmCmd = hklm.OpenSubKey(hklmSubPath))
+                {
+                    if (hklmCmd != null)
+                    {
+                        string exe = ExtractExeFromCommand(hklmCmd.GetValue(null) as string);
+                        if (!string.IsNullOrEmpty(exe))
+                        {
+                            return exe;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return string.Empty;
+        }
+
         private static void AddKnownCandidate(string displayName, string exePath, List<BrowserInfo> list, HashSet<string> seen)
         {
             string normalized = NormalizePathSafe(exePath);
@@ -502,8 +900,7 @@ namespace EdgeRedirector.Shared
                 return;
             }
 
-            string file = SafeGetFileName(normalized).ToLowerInvariant();
-            if (file == "iexplore.exe" || IsBlockedTarget(normalized, null))
+            if (IsNonBrowserSystemBinary(normalized) || IsBlockedTarget(normalized, null))
             {
                 return;
             }
@@ -520,7 +917,7 @@ namespace EdgeRedirector.Shared
 
             seen.Add(normalized);
             BrowserInfo info = new BrowserInfo();
-            info.DisplayName = displayName;
+            info.DisplayName = CleanFriendlyDisplayName(displayName, normalized);
             info.ExePath = normalized;
             info.IsEdge = false;
             info.IsSelf = false;

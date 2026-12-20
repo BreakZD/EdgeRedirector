@@ -402,6 +402,43 @@ namespace EdgeRedirector.Tests
             {
                 AssertTrue("BuildSmartConfig populates FallbackBrowserPath in auto mode", !string.IsNullOrEmpty(smartCfg.FallbackBrowserPath));
             }
+
+            // Universal multi-browser discovery guards & Naver Whale support
+            int pVivaldi = BrowserResolver.GetBrowserPriority(@"C:\Users\u\AppData\Local\Vivaldi\Application\vivaldi.exe", "Vivaldi");
+            int pOpera = BrowserResolver.GetBrowserPriority(@"C:\Users\u\AppData\Local\Programs\Opera\opera.exe", "Opera");
+            int pArc = BrowserResolver.GetBrowserPriority(@"C:\Users\u\AppData\Local\Microsoft\WindowsApps\Arc.exe", "Arc");
+            int pZen = BrowserResolver.GetBrowserPriority(@"C:\Program Files\Zen Browser\zen.exe", "Zen Browser");
+            int pFloorp = BrowserResolver.GetBrowserPriority(@"C:\Program Files\Ablaze Floorp\floorp.exe", "Floorp");
+            int pLibre = BrowserResolver.GetBrowserPriority(@"C:\Program Files\LibreWolf\librewolf.exe", "LibreWolf");
+            int pWaterfox = BrowserResolver.GetBrowserPriority(@"C:\Program Files\Waterfox\waterfox.exe", "Waterfox");
+            int pDuck = BrowserResolver.GetBrowserPriority(@"C:\Users\u\AppData\Local\Microsoft\WindowsApps\DuckDuckGo.exe", "DuckDuckGo");
+            int pThorium = BrowserResolver.GetBrowserPriority(@"C:\Users\u\AppData\Local\Thorium\Application\thorium.exe", "Thorium");
+            int pYandex = BrowserResolver.GetBrowserPriority(@"C:\Users\u\AppData\Local\Yandex\YandexBrowser\Application\browser.exe", "Yandex Browser");
+            AssertTrue("Ranking Whale < Vivaldi < Opera < Arc", pWhale < pVivaldi && pVivaldi < pOpera && pOpera < pArc);
+            AssertTrue("Ranking Arc < Zen < Floorp < LibreWolf < Waterfox", pArc < pZen && pZen < pFloorp && pFloorp < pLibre && pLibre < pWaterfox);
+            AssertTrue("Ranking Waterfox < DuckDuckGo < Thorium < Yandex < Other", pWaterfox < pDuck && pDuck < pThorium && pThorium < pYandex && pYandex < pOther);
+
+            AssertEqual("CleanFriendlyDisplayName strips MUI @ reference", "whale",
+                BrowserResolver.CleanFriendlyDisplayName(@"@C:\Program Files\Naver\Naver Whale\Application\whale.exe,-101", @"C:\NonExistent\whale.exe"));
+            AssertEqual("CleanFriendlyDisplayName preserves normal name", "Naver Whale",
+                BrowserResolver.CleanFriendlyDisplayName("Naver Whale", @"C:\NonExistent\whale.exe"));
+
+            AssertTrue("System binary rejected: explorer.exe", BrowserResolver.IsNonBrowserSystemBinary(@"C:\Windows\explorer.exe"));
+            AssertTrue("System binary rejected: iexplore.exe", BrowserResolver.IsNonBrowserSystemBinary(@"C:\Program Files\Internet Explorer\iexplore.exe"));
+            AssertTrue("System binary rejected: cmd.exe", BrowserResolver.IsNonBrowserSystemBinary(@"C:\Windows\System32\cmd.exe"));
+            AssertTrue("System binary rejected: launchwinapp.exe", BrowserResolver.IsNonBrowserSystemBinary(@"C:\Windows\System32\launchwinapp.exe"));
+            AssertTrue("System binary rejected: powershell.exe", BrowserResolver.IsNonBrowserSystemBinary(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"));
+            AssertTrue("Browser allowed: whale.exe", !BrowserResolver.IsNonBrowserSystemBinary(@"C:\Program Files\Naver\Naver Whale\Application\whale.exe"));
+            AssertTrue("Browser allowed: zen.exe", !BrowserResolver.IsNonBrowserSystemBinary(@"C:\Program Files\Zen Browser\zen.exe"));
+            AssertTrue("Browser allowed: floorp.exe", !BrowserResolver.IsNonBrowserSystemBinary(@"C:\Program Files\Ablaze Floorp\floorp.exe"));
+            AssertTrue("Browser allowed: arc.exe", !BrowserResolver.IsNonBrowserSystemBinary(@"C:\Users\u\AppData\Local\Microsoft\WindowsApps\Arc.exe"));
+            AssertTrue("Browser allowed: duckduckgo.exe", !BrowserResolver.IsNonBrowserSystemBinary(@"C:\Users\u\AppData\Local\Microsoft\WindowsApps\DuckDuckGo.exe"));
+
+            List<BrowserInfo> edgeAndWhale = new List<BrowserInfo>();
+            edgeAndWhale.Add(new BrowserInfo { DisplayName = "Microsoft Edge", ExePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", IsEdge = true });
+            edgeAndWhale.Add(new BrowserInfo { DisplayName = "Naver Whale", ExePath = @"C:\Program Files\Naver\Naver Whale\Application\whale.exe", IsEdge = false });
+            BrowserInfo picked = BrowserResolver.SelectBestFallbackBrowser(edgeAndWhale);
+            AssertTrue("SelectBestFallbackBrowser picks Naver Whale over Edge", picked != null && picked.DisplayName == "Naver Whale");
         }
 
         private static string SanitizeLabel(string s)

@@ -285,6 +285,18 @@ namespace EdgeRedirectorSetup
             }
             sb.AppendLine("ifeo_state=" + ifeoText);
 
+            System.Collections.Generic.List<BrowserInfo> detected = BrowserResolver.EnumerateInstalledBrowsers();
+            System.Collections.Generic.List<string> detectedNames = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < detected.Count; i++)
+            {
+                if (detected[i] != null)
+                {
+                    detectedNames.Add(detected[i].ToString());
+                }
+            }
+            sb.AppendLine("detected_browsers=" + detectedNames.Count);
+            sb.AppendLine("detected_browser_names=" + string.Join(", ", detectedNames.ToArray()));
+
             WriteCliOutput(sb.ToString().TrimEnd());
 
             if (!diag.IsInstalled)

@@ -13,6 +13,7 @@ In Windows 11, links from **Desktop Spotlight**, **Start Menu search**, **Widget
 - **Single zero-dependency EXE** (~495 KB, including multi-resolution Fluent icon) built with built-in Windows `.NET Framework 4.x`.
 - **No background process** — zero services, tray icons, or startup entries.
 - **Explicit safe conflict switching** — detects `MSEdgeRedirect` (`MSER1..4`) and offers a 1-click, user-confirmed switch instead of failing silently.
+- **Universal browser auto-detection**: 4-layer discovery (`StartMenuInternet`, `RegisteredApplications`, `App Paths`, and 40+ filesystem/MSIX paths) finds **Naver Whale**, Chrome, Firefox, Brave, Vivaldi, Opera/GX/Air, Arc, DuckDuckGo, Zen, Floorp, LibreWolf, Waterfox, Mullvad, Tor, Thorium, Chromium, Yandex, Comet, Dia, and any future Windows-registered browser.
 - **Bilingual GUI** — **English** default, switch live to **한국어** anytime in the sidebar.
 - **Clean & reversible** — never touches Edge files, bookmarks, `MSEdgeHTM`, or `UserChoice`; uninstalls cleanly from Windows Installed Apps.
 
@@ -54,7 +55,7 @@ Download **`EdgeRedirectorSetup.exe`** from the latest release and double-click 
 To switch languages anytime, use the **`Language`** dropdown in the top-left sidebar (**English** or **한국어**).
 
 ### 2. Click **[1-Click Auto Setup]**
-1. **Smart Setup** inspects your computer automatically, selects your best non-Edge browser (**Chrome > Firefox > Brave > Whale > Vivaldi > Opera > Arc**), and prepares the right setup plan.
+1. **Smart Setup** inspects your computer automatically using 4-layer discovery, selects your best non-Edge browser (**Chrome > Firefox > Brave > Naver Whale > Vivaldi > Opera > Arc > Zen > Floorp > LibreWolf > Waterfox > DuckDuckGo > ...**), and prepares the right setup plan.
 2. Click **`1-Click Auto Setup`**:
    - If Edge is installed, EdgeRedirector saves files and connects the non-resident Windows Edge hook (`IFEO`) with one admin confirmation.
    - If another tool like `MSEdgeRedirect` is active, a clear pre-checked consent box lets you switch cleanly in the same click.
@@ -156,7 +157,7 @@ Windows 11에서 **바탕 화면 Windows 추천**, **시작 메뉴 검색**, **�
 3. 기본 언어는 **English**이며, 왼쪽 위 **`Language`** 드롭다운에서 **`한국어`**로 즉시 바꿀 수 있습니다.
 
 ### 2. 원클릭 자동 설정
-1. 프로그램을 켜면 현재 PC 상태를 자동으로 진단해 아래 시나리오 중 맞는 안내를 한 화면에 보여줍니다:
+1. 프로그램을 켜면 4단계 자동 탐색으로 PC에 설치된 **네이버 웨일(Whale)**, 크롬, 파이어폭스, 브레이브, 비발디, 오페라/GX/Air, Arc, DuckDuckGo, Zen, Floorp, LibreWolf, Waterfox, Thorium, Chromium, Yandex, Comet, Dia 등 Windows에 등록된 브라우저를 자동으로 찾아 시나리오별 안내를 한 화면에 보여줍니다:
    - **Edge 설치됨(일반 PC)**: **`원클릭 자동 설정`** 한 번(관리자 확인 1회)으로 비상주 엣지 연결 훅(`IFEO`)까지 자동 완료.
    - **충돌 프로그램(`MSEdgeRedirect` 등) 감지**: 안내와 함께 **`기존 ... 연결을 EdgeRedirector로 자동 교체 (추천)`** 체크박스를 제공하여 한 번에 교체 가능.
    - **Edge 삭제됨(비유럽 Windows 11 차단 상태)**: **`Edge 자동 설치 후 설정`** 버튼(`winget`)으로 Edge 설치부터 연결까지 연속 자동 처리.
